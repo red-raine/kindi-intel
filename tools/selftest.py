@@ -121,6 +121,7 @@ SUITES = [
     ("suite:rotq", [sys.executable, "-m", "tools.rotq.probe", "--selftest"], "checks passed"),
     ("suite:funcscreen", [sys.executable, "-m", "tools.funcscreen", "--selftest"], "checks passed"),
     ("suite:routerfit", [sys.executable, "-m", "tools.expert_merge.routerfit", "--selftest"], "checks passed"),
+    ("suite:moe_requant", [sys.executable, "-m", "tools.moe_requant.probe", "--selftest"], "checks passed"),
 ]
 
 

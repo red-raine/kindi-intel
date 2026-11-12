@@ -223,7 +223,8 @@ def rope_override(base, factor=None, window=None, default_window=None):
     return out
 
 
-def convert(gguf_path, out_dir, log=print, paircodes=False, rope_factor=None, rope_window=None):
+def convert(gguf_path, out_dir, log=print, paircodes=False, rope_factor=None, rope_window=None,
+            scheme="lsq"):
     t0 = time.time()
     selftest()
     g = GGUF(gguf_path)
@@ -262,7 +263,12 @@ def convert(gguf_path, out_dir, log=print, paircodes=False, rope_factor=None, ro
         from . import moeconv
         log("kindi convert: %s is a MoE source - writing a TERNARY re-quantisation (lossy by construction); "
             "the manifest records requant_mse" % arch)
-        return moeconv.convert(gguf_path, out_dir, log=log, scheme="lsq", paircodes=paircodes)
+        # the scheme is not a free choice here: two packs compared against each other must be re-quantised the
+        # same way or the difference is partly the quantiser. `absmean` is the one-pass fit a full 30B MoE can
+        # afford (`lsq` measured 0.62 s an expert matrix = 3.2 h), and it is the scheme the control pack uses.
+        return moeconv.convert(gguf_path, out_dir, log=log, scheme=scheme, paircodes=paircodes)
+    if scheme != "lsq":
+        log("kindi convert: %s carries ternary weights already, so --scheme %s does nothing here" % (arch, scheme))
     if arch not in ("qwen35", "qwen3"):
         raise SystemExit("kindi convert: expected a qwen35, qwen3, qwen3moe, glm5-next, minimax-m3 or Gemma 4 GGUF "
                          "(found %r)" % (arch,))

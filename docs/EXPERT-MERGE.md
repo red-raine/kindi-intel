@@ -460,6 +460,33 @@ one structural one:
   the rest costs +0.0902 [+0.0432, +0.1389] where averaging every pair into 64 costs +1.0770 [+0.9362, +1.2156].
   Pruning is 12x cheaper here. That is a statement about *this* merge on *this* corpus.
 
+## A held-out-document arm (P12, 1,016 tokens)
+
+The tables above all walk one corpus: 1,270 tokens of this repository's prose. This arm walks a **different** one of
+the same kind - four documents held out from the route log the plans were chosen on (`IMPORT-CATALOG.md`,
+`EXPERT-PRUNE.md`, `appendix.md`, `masterplan.md`, 254 tokens each) - in one process against one baseline forward.
+It is a held-out-document arm, **not the out-of-domain arm P12 asks for**: the text is still this repository's
+prose, so it tests whether the P11 ordering survives a different sample of the same domain, not a different domain.
+
+| arm | expert slabs | NLL | vs control | arm vs prune-96 |
+|---|---:|---:|---|---|
+| control (unmodified) | 128 | 3.8268 | - | - |
+| prune to 96/128, four super experts guarded | 96 | 3.8469 | +0.0201 [-0.0000, +0.0397] | - |
+| absorb 32 of 128 into 96 groups, pooled router | 96 | 4.1126 | **+0.2858** [+0.2209, +0.3562] | **+0.2657** [+0.2018, +0.3363] |
+
+**1,016 tokens. These deltas are not comparable with the 1,270-token table above** - the same prune-96 arm reads
++0.0264 there and +0.0201 here, and both are correct.
+
+Two things this adds, and one it does not:
+
+- **The ordering is stable across corpora.** Absorption loses to pruning by **+0.2657** here against **+0.2269** on
+the 1,270-token walk, both intervals excluding zero. P11's kill is not a property of one sample.
+- **prune-96 is marginal on held-out documents too.** +0.0201 with an interval that reaches zero, and the 0.020
+tolerance rejects it - the same reading as the 1,785-token gate (+0.0164, CI -0.0023..+0.0356). Inside tolerance on
+the estimate, **not established**. Only 112 is certified.
+- What it does not do: it is in-domain. REAP's generative-vs-MC split and REAM's calibration-mix dependence are still
+tested by nothing here. The out-of-domain walk and the 40-item x 3-option multiple-choice margin remain P12.
+
 ## What this does not establish
 
 - **The attribution is a budget, not two exact fractions.** The router half is +0.1277 with an interval crossing zero;
@@ -491,6 +518,43 @@ one structural one:
   on a small pack.
 - **`r_orth` is one pair per layer.** A 2048x2048 SVD per pair is expensive; the 13 values are the top routed pair of
   each layer, and they are tight (0.681-1.051), but they are not independent samples of the layer.
+
+## The re-quantisation precondition (2026-11-11)
+
+`kindi/moeconv.py` turns a `qwen3moe` GGUF into a ternary pack the CPU engine serves, so a merge or prune could in
+principle be compared inside the engine's own arithmetic if both arms were re-quantised the same way. That comparison
+has a precondition this branch had not measured: the shared quantiser must leave a model worth screening. It does not.
+
+One model, one tokenisation, one forward path, the arms differing only in the weights the reader returns
+(`tools/moe_requant/probe.py`, absmean, group 128, the 40-token prefix of `EXPERT-PRUNE.txt` from
+`B:/models/scratch/corpus-heldout4/`, paired block bootstrap):
+
+| arm | forward | tokens | NLL | delta vs source |
+|---|---|---:|---:|---:|
+| Q4_0/Q2_K source (`qwen3moe-control-q4.gguf`) | reference (`tools.expert_merge.moe.Qwen3Moe`) | 40 | 5.6749 | — |
+| same weights, ternary-rounded on read | same reference forward | 40 | 13.0547 | **+7.3798 [+6.6584, +8.5821]** |
+| control pack (`kindi-qwen3moe-control-absmean`) | `kindi.cpu.Engine` | 40 | 13.4931 | +7.8182 |
+| control pack, four held-out documents | `kindi.cpu.Engine` | 1,016 | 13.3940 | +9.5672 (source 3.8268) |
+
+Uniform over the 151,936-token vocabulary is ln(151936) = 11.93 nats, so the re-quantised model is not merely noisy: it
+is worse than uninformative and confidently wrong. The writer/engine add +0.44 on top of the reference ternary forward
+(17x smaller than the quantiser's +7.38), which attributes the damage to the re-quantisation, not to `moeconv` or the
+CPU forward. The pack's reported `requant_mse` (1.1954e-04 over the control, 9.67e-05 over the merged arm) understates
+this: at ~1.58 bits per weight against float/Q4_0 weights, that MSE is a ~50% relative error that collapses the
+distribution.
+
+The control arm's 40-item functional screen (`tools/funcscreen`, 200 greedy tokens each, ctx 260) confirms the floor:
+**0/40 overall** (code 0/20, arithmetic 0/20); `astvalid` over the code arm 7 true, 0 false, 13 unknown (abstained),
+7 parse failures (`B:/models/scratch/funcscreen-qwen3moe-control.json`). The merged arm is not screened because the
+paired delta cannot move when the control already floors.
+
+**Consequence.** No merge or prune verdict may be read through a `moeconv` pack of a non-ternary MoE. P2 remains a
+capable gate (its kill property is 32/40 vs 6/40 on real generations, per `tools/funcscreen/README.md`), but it cannot
+be proven on these arms. Unblocking it requires a ternary MoE — a QAT checkpoint or a refit against the source's own
+outputs (`kindi/refit.py`, which recovers the Bonsai QAT original to +0.021 nats on a dense model) — not a converter
+flag. The `moeconv` packs remain useful as servable 2-bit artifacts and as a vehicle for measuring the re-quantisation
+itself, and the comparison premise in `kindi/moeconv.py`'s module docstring is corrected accordingly.
+
 
 ## Reproduce
 

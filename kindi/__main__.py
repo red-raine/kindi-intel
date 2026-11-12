@@ -62,7 +62,8 @@ def cmd_convert(cfg, a):
         if win and det.get("ctx") and win > det["ctx"] and factor is None:
             factor, window = float(win) / float(det["ctx"]), int(det["ctx"])
             log("  rope: factor %g from the file's %d positions, to reach %d" % (factor, det["ctx"], win))
-    manifest = convert(a.gguf, out, log=log, paircodes=paircodes, rope_factor=factor, rope_window=window)
+    manifest = convert(a.gguf, out, log=log, paircodes=paircodes, rope_factor=factor, rope_window=window,
+                       scheme=a.scheme)
     if manifest.get("backend") == "kindi_gemma4":
         log("Gemma 4 model ready for Kindi native CUDA inference")
     elif manifest.get("backend") == "catalog":
@@ -304,6 +305,10 @@ def main(argv=None):
     s.add_argument("--recipe", choices=("coder", "agent", "rag", "search", "science", "chat"),
                    help="apply a recipe's conversion plan (paircodes, and the rope window it asks for) and print what "
                         "the file cannot support; `kindi recipes --for FILE` shows the plan without building")
+    s.add_argument("--scheme", choices=("absmean", "lsq"), default="lsq",
+                   help="scale fitter for the qwen3moe re-quantisation (default lsq; absmean is one pass and is the "
+                        "scheme a full 30B MoE can afford - packs compared against each other must share it). "
+                        "A pack that is already ternary is copied, not re-quantised, so this does nothing there")
     s = sub.add_parser("fast-head", help="build the fast-head cluster file")
     s.add_argument("--clusters", type=int, default=1024)
     s.add_argument("--iters", type=int, default=12)

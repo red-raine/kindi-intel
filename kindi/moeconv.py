@@ -11,10 +11,14 @@ ternary form**, not an import: a Q4_0 weight that was never trained against a te
 information here, and `kindi.drift` is the measurement of how much. Nothing in this module may be
 called lossless. The two things it is for:
 
-  * a control-vs-arm comparison in the engine's own arithmetic (both arms re-quantised the same way,
-    so the difference is the edit under test and not the re-quantisation), which is what the P2
-    functional screen needs;
-  * a servable pack of a MoE that had none, at 2 bits a weight.
+  * a servable pack of a MoE that had none, at 2 bits a weight;
+  * the measurement of what that re-quantisation costs a model never trained for it. It is **not** a
+    comparison vehicle, which is what this writer was originally built to be. Both arms of a paired
+    comparison are re-quantised the same way, but that shared step is not neutral: on the control
+    this branch was built from, a reference forward over the same weights reads 5.6749 nats/token
+    on the Q4_0 source and 13.0547 on its ternary rounding, +7.38 [+6.66, +8.58] over 40 tokens
+    (`tools/moe_requant/probe.py`). The edit under test is a fraction of that, so a comparison
+    between two such packs measures the quantiser, not the edit.
 
 Streaming is not an optimisation. A 30B MoE is 120 GB of float once dequantised, and `kindi.quant.pack`
 takes a whole state dict in memory. This writer holds one tensor at a time and appends to the same
@@ -221,6 +225,38 @@ def convert(src, out_dir, log=print, scheme="lsq", paircodes=True, progress=8):
     return man
 
 
+def main(argv=None):
+    """`python -m kindi.moeconv SOURCE.gguf PACKDIR [--scheme absmean] [--no-paircodes]`
+
+    The same writer `kindi convert` routes to, for the case the CLI cannot express when the two packs of a
+    comparison must share a scale scheme. It is not a second code path: `convert` is the only implementation.
+    """
+    import sys
+    argv = list(sys.argv[1:] if argv is None else argv)
+
+    def _arg(name, default=None):
+        return argv[argv.index(name) + 1] if name in argv else default
+
+    pos, i = [], 0
+    while i < len(argv):
+        if argv[i] == "--scheme":
+            i += 2
+        elif argv[i] == "--no-paircodes":
+            i += 1
+        elif argv[i].startswith("--"):
+            raise SystemExit("kindi moeconv: unknown flag %s" % argv[i])
+        else:
+            pos.append(argv[i])
+            i += 1
+    if "--scheme" in argv and _arg("--scheme") not in ("absmean", "lsq", "gsq", "auto"):
+        raise SystemExit("kindi moeconv: --scheme is absmean, lsq, gsq or auto")
+    if len(pos) != 2:
+        print(__doc__.strip())
+        return 2
+    convert(pos[0], pos[1], scheme=_arg("--scheme", "lsq"), paircodes="--no-paircodes" not in argv)
+    return 0
+
+
 def selftest():
     """a one-layer `qwen3moe` GGUF written here, converted, and loaded by the engine
 
@@ -297,3 +333,7 @@ def selftest():
     assert int(eng.dims["experts"]) == E and int(eng.dims["layers"]) == 1, "engine read different dims"
     return "moeconv: %d tensors, %d pair-coded, engine loads; every expert decodes to its own weights" % (
         man["tensors"], man["paircodes"]["tensors"])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

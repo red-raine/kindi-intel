@@ -63,5 +63,52 @@ still a capable gate rather than a proven one on these arms. Command once a pack
   `--compare`. Until that run exists, every
   lossless claim in this repo is still a likelihood claim, and this screen is a *capable* gate, not yet a
   *proven* one on the arms it was built to reject.
+
+### The arm exists, and the shared quantiser is not neutral (2026-11-11)
+
+`B:/models/scratch/kindi-qwen3moe-merged64-absmean` is the merge-64 arm as a pack the engine serves: **4.26 GB**,
+48 layers, **64 experts x 4 active**, 9,216 pair-coded matrices, `requant_mse` **9.67e-05** over 16,030,105,600
+weights, 886 s at `absmean`. It is the arm P3 scored at +1.0770 on the 1,270-token walk. Writing it needed
+`kindi convert --scheme`: the converter hardcoded `lsq` for `qwen3moe`, so a pack asked for at absmean came back at
+lsq and the two arms would not have shared a quantiser (now threaded; `python -m kindi.moeconv SRC PACK --scheme
+absmean` is the same writer as a command).
+
+That pre-run says the premise of this comparison is false: **the quantiser both arms share is not a cost they can be
+compared through, it is a model-destroying step.** One model, one tokenisation, one forward path, the arms differing
+only in the weights the reader returns (`tools/moe_requant/probe.py`):
+
+| arm | forward | tokens | NLL |
+|---|---|---:|---:|
+| Q4_0/Q2_K source | reference (`Qwen3Moe`, float) | 40 | 5.6749 |
+| the same weights, ternary-rounded (absmean, group 128) | the same reference forward | 40 | **13.0547** |
+| the control pack, as `Engine` serves it | `kindi.cpu.Engine` | 40 | 13.4931 |
+| the control pack, four held-out documents | `Engine` | 1,016 | 13.3940 (source: 3.8268) |
+
+The quantiser costs **+7.3798 [+6.6584, +8.5821]** nats a token (40 tokens, paired block bootstrap); the writer and the
+engine add **+0.44** on top of a reference ternary forward - 17x smaller, which is the residue of two implementations
+under one lossy step, not a writer bug.
+
+Two consequences, both measured:
+
+- **The pack is worse than uninformative.** Uniform over the 151,936-token vocabulary is ln(151936) = **11.93** nats.
+  The pack reads 13.39 over 1,016 tokens, so its predictions are not "noisy but centred", they are confidently wrong.
+  `requant_mse` 1.2e-4 sounds small and is not: against these weights it is ~50% relative error, which is what
+  collapsing sixteen levels to three without training does.
+- **This screen cannot separate the arms it was written for.** Both arms carry the collapse, so both floor at ~0/40 and
+  the paired delta is bounded at zero by construction. P2 stays a *capable* gate - its kill property is measured on real
+  generations, 32/40 vs 6/40 - but it cannot be *proven* on these arms, and **no merge verdict may be read through it**.
+
+What would unblock it is a ternary **MoE**: a QAT checkpoint, or a refit against the source's own outputs
+(`kindi/refit.py`'s route, which recovers the Bonsai QAT original to +0.021 nats). No converter flag gets there, and
+at 2 bits a weight the pack is not a fair vehicle for any edit.
+
+### Status of the run itself
+
+The control arm's 40 items at 200 greedy tokens are run: **0/40 overall** (code 0/20, arithmetic 0/20); `astvalid`
+over the code arm reported 7 true, 0 false, 13 unknown (abstained), 7 parse failures
+(`B:/models/scratch/funcscreen-qwen3moe-control.json`). The merged arm's screen is not started and should not be: the
+control already floors, so the paired delta cannot move, and the number that matters is the quantiser's +7.38. The
+kill property remains what the README states above (32/40 vs 6/40 on real generations) - this run establishes the
+precondition, not a rejection of the gate.
 - One pack (bonsai-2b, 2B) has been screened. No interval is quoted for its pass rates across packs; the paired
   bootstrap is over items within one comparison.
