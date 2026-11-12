@@ -4,24 +4,57 @@ import json
 import re
 
 
+def _strip_think(text):
+    t = text or ""
+    # prefer content after </think>
+    m = re.findall(r"</think>(.*)", t, re.S|re.I)
+    if m:
+        t = m[-1]
+    # remove <think>...</think> blocks
+    t = re.sub(r"<think>.*?(?:</think>|$)", "", t, flags=re.S|re.I)
+    # remove common chat markers
+    for mark in ("<|im_end|>", "<|endoftext|>", "<|eot_id|>", "<|end|>"):
+        if mark in t:
+            t = t.split(mark)[0]
+    return t.strip()
+
+
 def _first_number(text):
-    m = re.search(r"-?\d+(?:\.\d+)?", text or "")
-    return m.group(0) if m else None
+    t = _strip_think(text)
+    # prefer explicit answer markers
+    for pat in (r"(?:final answer|answer is|answer:)\s*([+-]?\d+(?:\.\d+)?)",
+                r"=\s*([+-]?\d+(?:\.\d+)?)\s*$"):
+        m = re.search(pat, t, re.I|re.M)
+        if m: return m.group(1)
+    nums = re.findall(r"-?\d+(?:\.\d+)?", t)
+    if not nums:
+        nums = re.findall(r"-?\d+(?:\.\d+)?", text or "")
+    return nums[-1] if nums else None
 
 
 def _norm_text(text, mode=None):
-    t = (text or "").strip()
+    raw = text or ""
+    t = _strip_think(raw).strip()
     if mode == "first_token_or_number":
-        n = _first_number(t)
+        n = _first_number(raw)
+        # if answer is a plain number string in many items, prefer extracted number
         if n is not None:
-            head = t.split()
-            if head and re.fullmatch(r"-?\d+(?:\.\d+)?[.,;:!?\)]*", head[0]):
-                return re.sub(r"[.,;:!?\)]*$", "", head[0])
-            for line in reversed(t.splitlines()):
-                nn = _first_number(line)
+            # check if text starts with number or contains answer marker -> number
+            # but also allow day names etc; choose number when plausible
+            # first non-empty line token
+            for line in reversed([ln.strip() for ln in t.splitlines() if ln.strip()]):
+                nn = re.search(r"-?\d+(?:\.\d+)?", line)
                 if nn:
-                    return nn
+                    # whole line is the number or ends with it
+                    if re.fullmatch(r"-?\d+(?:\.\d+)?[.,;:!?\)]*", line):
+                        return re.sub(r"[.,;:!?\)]*$", "", line)
+            # fallback to last number overall
             return n
+        # text answer: take first meaningful token/line
+        for line in [ln.strip() for ln in t.splitlines() if ln.strip()]:
+            tok = line.split()[0].strip(".,;:!?\"'()[]")
+            if tok and not tok.startswith("<"):
+                return tok
         head = t.split()
         return head[0].strip(".,;:!?\"'()[]") if head else ""
     if mode == "strip":
@@ -32,11 +65,29 @@ def _norm_text(text, mode=None):
 def _extract_json(text):
     if text is None:
         return None, "empty"
-    t = text.strip()
+    t = _strip_think(text).strip()
     try:
         return json.loads(t), None
     except Exception:
         pass
+    # try all {...} spans, prefer last valid
+    candidates = []
+    stack = 0; start = None
+    for i,ch in enumerate(t):
+        if ch == '{':
+            if stack == 0: start = i
+            stack += 1
+        elif ch == '}':
+            if stack > 0:
+                stack -= 1
+                if stack == 0 and start is not None:
+                    candidates.append(t[start:i+1])
+                    start = None
+    for cand in reversed(candidates):
+        try:
+            return json.loads(cand), None
+        except Exception:
+            pass
     m = re.search(r"\{.*\}", t, re.S)
     if m:
         try:
@@ -151,4 +202,22 @@ def score_outcome(item, output):
             return {"passed": True, "detail": "ok(%d)" % len(tests), "type": t}
         except Exception as e:
             return {"passed": False, "detail": "exec:%s" % e, "type": t}
+    if t == "contains":
+        want = str(out.get("value", ""))
+        hay = _strip_think(output or "")
+        ci = bool(out.get("case_insensitive", True))
+        if ci:
+            passed = want.lower() in hay.lower()
+        else:
+            passed = want in hay
+        return {"passed": bool(passed), "detail": "contains=%r" % want, "type": t}
+    if t == "regex":
+        pat = out.get("pattern") or out.get("value") or ""
+        hay = _strip_think(output or "")
+        flags = re.I | re.S if out.get("case_insensitive", True) else re.S
+        try:
+            ok = re.search(pat, hay, flags) is not None
+            return {"passed": bool(ok), "detail": "regex=%r" % pat, "type": t}
+        except Exception as e:
+            return {"passed": False, "detail": "regex_err:%s" % e, "type": t}
     return {"passed": False, "detail": "unknown_type:%s" % t, "type": t}
