@@ -161,3 +161,31 @@ toward 1.6 is as important as raising acceptance** — matching the i9 regime wh
 - **Lyre (N100, 4C Gracemont/Alder-N, avx_vnni):** contrasting low-power host (no pack locally;
   would need an image/pack staged without egress).
 
+
+## 9. A1 probe — longer contiguous suffix match (nyx, 2026-11-13, one run)
+
+Simulated on greedy continuations (3 prompts × 64 new tokens, `pycode`, `bonsai-2b-v2`, 63 draft
+opportunities each) comparing the shipped `Ngram(nmax=4)` vs a longest-suffix-in-context proposer:
+
+| drafter | accepted | drafted | rate |
+|---|---:|---:|---:|
+| `Ngram(nmax=4)` (current) | 96 | 189 | 0.508 |
+| longest suffix `nmax=128` | 96 | 189 | 0.508 |
+| longest suffix `nmax=4`  | 96 | 189 | 0.508 |
+
+Per prompt: 0.857, 0.349, 0.317 (identical across all three). **In this sample, allowing longer
+contiguous matches gave no acceptance gain** — correct next tokens were not following longer prior
+identical suffixes in context. This is a small-N, single-corpus signal (not a gate result): it
+suggests headroom is limited for “bigger n / suffix automaton over context alone” on low-repetition
+stretches, and points A1 toward repetition-heavy workloads, static corpus spines, multi-token/tree
+drafts, or non-exact (embedding) proposers rather than just larger n. Token-identical verify still
+required for any real drafter change.
+
+## 10. C1 inventory (nyx, 2026-11-13)
+
+- Devices: `/dev/accel/accel0` (NPU), `/dev/dri/card0,card1,renderD128,renderD129` present.
+- Pre-seeded images include `openvino/model_server:2026.4.1-gpu`, `llama-swap-ovms:fork`,
+  `openvino-comfyui:latest`, `ghcr.io/ggml-org/llama.cpp:server-openvino` (no egress).
+- Implication: OpenVINO/NPU drafter-only experiments are *environment-feasible* on nyx if a draft
+  model is small and sync overhead is measured; iGPU decode/verify remains bandwidth-parity-bound
+  (~79 vs ~80 GB/s, §1/ACCELERATORS).
