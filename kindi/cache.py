@@ -701,6 +701,7 @@ class Runner(object):
         self._gate = float(os.environ.get("KINDI_SPEC_GATE", "0.55"))
         self._gate_n = int(os.environ.get("KINDI_SPEC_GATE_N", "32"))
         self._gated_off = False
+        self._spec_log = os.environ.get("KINDI_SPEC_LOG") or None
         return True
 
     def spec_next(self, tok):
@@ -725,19 +726,39 @@ class Runner(object):
         if not d:
             return self.step(tok)
         st["drafted"] += 1
-        nxt, ahead = self.eng.step2(tok, d[0], len(self.tokens))
-        if d[0] == nxt:                            # the draft was right: both tokens are in the state
-            self.tokens += [tok, d[0]]
-            self._draft.push(d[0])
+        pos = len(self.tokens)
+        proposed = d[0]
+        nxt, ahead = self.eng.step2(tok, proposed, pos)
+        if proposed == nxt:                            # the draft was right: both tokens are in the state
+            self.tokens += [tok, proposed]
+            self._draft.push(proposed)
             self._pending = ahead
             st["accepted"] += 1
+            self._spec_log_write(pos, tok, proposed, nxt, True)
             self._check_gate()
             return nxt
         self.eng.rollback()                        # back to the state after `tok`
         self.tokens.append(tok)
         st["rejected"] += 1
+        self._spec_log_write(pos, tok, proposed, nxt, False)
         self._check_gate()
         return nxt
+
+    def _spec_log_write(self, pos, tok, proposed, ref, accepted):
+        """Append one on-policy draft decision (token-identical verifier: step2's greedy ref) as JSONL.
+        Opt-in via KINDI_SPEC_LOG=<path>. A write failure must never change decoding."""
+        path = getattr(self, "_spec_log", None)
+        if not path:
+            return
+        rec = {"pos": pos, "tok": int(tok), "proposed": int(proposed), "ref": int(ref),
+               "accepted": bool(accepted), "drafted": self._spec["drafted"],
+               "accepted_n": self._spec["accepted"]}
+        try:
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, separators=(",", ":")) + "\n")
+        except Exception:  # noqa: BLE001 - measurement must not break serving
+            pass
 
     def _check_gate(self):
         """Turn the rest of this request's drafting off when its acceptance is below the floor.
