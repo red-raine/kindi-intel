@@ -351,9 +351,7 @@ re-emitting a block with one line changed) rather than in-domain prose. Anything
 (N > 2 tokens per pass, which needs a 4-token `kc_step4` and a drafter whose 2nd and 3rd proposals also hold) or a
 different kernel — and the int8/VLUT kernels are not token-exact, so they cannot serve as verify.
 
-**Not run this round:** no N=4 pass (no `kc_step4` exists; the VLUT export is int8 and inexact, so it bounds cost
-only); no repetition-heavy/edit-style corpus built yet; no lyre (N100) contrast point; the spine arm was a 4-token
-n-gram table over the corpus half, not a suffix automaton over it.
+**Repetition probe (local, 2026-11-14):** a synthetic repeat of one 120-line pycode block (`tools/specbench/corpora/repeat_pycode.txt`, 3 prompts of 48 + 48, `--spine-frac 0`) measured **58/106 = 0.547** dynamic/spine/longest — barely above break-even, not the near-1.0 ceiling. The shipped drafter is a 4-token context n-gram, so repeating a *block* does not help unless the next token is determined by the last ≤4; longer-range repetition needs a longer context or a suffix structure. The hypothesis that "edits/re-emits" are an easy win is therefore **not established by naive repetition** and needs a corpus whose continuations actually re-use recent spans in a way the drafter can see. Still not run: a true edit trace (same prefix, small diff) and lyre (N100).
 
 ## 16. Acceptance is corpus-dependent, and free prose crosses the break-even the wrong way
 
