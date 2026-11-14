@@ -1,6 +1,10 @@
 # DOING (2026-11-12)
 
 - [~] Update todos/plans/master plan/doing/experiments to use lab + autoresearch skill (advanced phases added in `docs/ADVANCED-EXPERIMENTS-2026.md`; keep syncing as work lands)
+- [x] SteerDistill (arXiv:2611.13410) + Draft-OPD reviewed; dataset request/handoff authored: `docs/DATASET-REQUEST-SPEC-STEERDISTILL-2026-11-14.md` (builder prompt for coding/math/science/tool + spec-draft/on-policy + redacted local-session mining; eval/decontam). Gitea pushed (4d3e8ca + follow-ups).
+- [ ] Spec B1 (nyx, highest leverage): cut `kc_step2` orchestration — measure/attribute 20.2 MB GDN snapshot/rollback (B1a), fix step2 stage timers + per-token mid/silu/fold/barrier overhead (B1b), microbench fused `rows8_b2` vs 2x`rows8` at 1T/6T (B2); target `t_step2/t_step < 2`. A0 medians (>=3 runs, fixed slices, reconciled accounting) before claiming ratios.
+- [ ] Spec A1/A3: repetition-heavy + static corpus-spine acceptance sim (A1 contiguous-suffix gave no gain on low-rep pycode 0.508->0.508), p-gram/skip candidates (token-identical verify); B4 pass cost at N=4/N=8 before deeper drafts.
+- [ ] C1 (nyx, docker, pre-seeded, no egress): probe NPU/OpenVINO **toolkit/GenAI** (not OVMS) for drafter-only/static/aux — measure draft latency+sync vs verify; keep iGPU decode-verify off table (BW parity). Stage lyre (zcoder@lyre, N100) with pack/corpus via volume for contrast.
 - [x] Stabilize bonsai-2b-v2 prepost baseline: stop ids now derived from each pack's vocab (`_pack_eos_ids`), selftest green, 5/5 probed items pass; `arith-0068` shows passed != answered (`think_closed=False`, 1024 tok)
 - [ ] Baseline50/100 paired runs on the stabilized harness (template + thinking + eos stop)
 - [ ] Unblock faithful ternary-MoE (routed calibration/refit/distill) for qwen3moe (H1)

@@ -4,6 +4,8 @@ This document continues the work recorded in `masterplan.md`, `docs/EXPERT-MERGE
 
 **Primary goal (branch):** lossless or near-lossless **pruning, quantization, and ternarization** on Intel CPU first, with measured end-to-end behavior preserved after import/conversion. "Near-lossless" must name the tolerance, corpus/token count, and task/outcome metric (paired NLL delta CI, P2/functional pass, and—when defined—the pre/post outcome harness). A sign is not a result; an interval covering zero stays open.
 
+**Expanded goal (2026-11-12):** perfect every part of the pipeline end-to-end using the local lab stack (mini-minion/NanoResearch/jitral-scientest/Mecha-Sharness/model-zoo), the autoresearch skill, cutting-edge 2026 research, and reverse engineering of llama.cpp/airllm/colibri/strata via `leanrea`/learnrea. Target: create an improved final model that is **measurably better than the original** (paired gains in quality/speed/bytes), not just runnable locally. See `docs/AUTORESEARCH-LAB-2026.md`, `docs/REVERSE-ENGINEERING-RUNNERS.md`, `research/lossless-conversion/research.md`.
+
 ---
 
 ## 1. Measured state (do not re-litigate)
@@ -111,3 +113,14 @@ Goal: make quantized/ternary models match or exceed originals on chosen outcome 
 - Perplexity/weight error/proxy metrics are diagnostics, not acceptance.
 - Report what was not run; machine-local large artifacts stay under `B:/models/scratch` (not in git) with commands/JSON cited in docs.
 - Commits describe the finding/change; push only when asked.
+
+
+---
+
+## 10. SteerDistill + spec-drafting continuation (2026-11-14)
+
+- **Dataset request/handoff (authored):** `docs/DATASET-REQUEST-SPEC-STEERDISTILL-2026-11-14.md` (complete path `E:\viber_coding\freebuff\kindi-fork\docs\DATASET-REQUEST-SPEC-STEERDISTILL-2026-11-14.md`). SteerDistill (arXiv:2611.13410, closed-loop teacher steering: env-transition divergence, restore pre-error state, execution-verified retries, retain locally verified corrections; distill unguided: steered-student at corrected turns / teacher elsewhere) + Draft-OPD/on-policy domain drafting references. Builder prompt covers coding/math/science/tool-use, spec-draft acceptance/spine corpora, and redacted local AI coding-session mining, with manifests/decontam/eval.
+- **Fork/stack:** this is the `kindi-intel` fork (gitea `lair/kindi-intel`). Intel AI PC core today: hybrid `topo_threads` pinning and CPU AVX2/ternary engine; **OpenVINO GenAI/toolkit** (`openvino_genai`, not OVMS) is the intended Ultra AI PC runtime path for prefill/drafter/aux experiments — no in-core `openvino_genai` integration implemented yet; iGPU decode-verify rejected by measured BW parity (79.12 vs 80.02 GB/s on nyx), NPU present (`/dev/accel`) but runtime unprobed.
+- **Spec decode (measured, B0):** on nyx `step2` GEMV fusion ~1.45×/pair but ~20.2 MB GDN snapshot + orchestration overhead yields ~2.19×/step and 0.643× end-to-end at 0.715 acceptance (local 1.193×, 1.602×/step). A1 sim: longer contiguous n-gram gave no gain on low-repetition pycode (0.508→0.508).
+- **Next (gated, paired/median where timing):** B1a/B1b isolate snapshot/rollback and non-GEMV overhead (correct step2 timers), B2 microbench `rows8_b2` vs 2×`rows8` (1T/6T), B4 N=4/8 pass cost; A0 median reconciliation (fixed slices/corpora), A3 static corpus spine ∪ dynamic + repetition-heavy/editing eval, A4 p-gram/skip (token-identical); C1 probe OpenVINO GenAI/NPU in pre-seeded docker on nyx (no egress); stage lyre (`zcoder@lyre`, N100 avx2/avx_vnni, no packs/corpora) for contrast.
+- **Running experiments:** no active kindi/prepost jobs found in session check; EXP-001 qwen3moe prepost arms (B: `prepost-qwen3moe-*`, `paired-*`) are completed degenerate same-pack harness checks (0/20, CI spans zero) on a ternary-requant control pack (floor) — not a model/distill verdict. Future arms must use non-floor/faithful packs when available, correct template/stop/extraction, and sufficient items/tokens.

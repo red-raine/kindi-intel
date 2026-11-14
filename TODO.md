@@ -34,6 +34,16 @@
 - [ ] Modal/Kaggle routing notes/templates (already set up)
 - [ ] Paperspace optional: keep as secondary; revisit Pro only with concrete measured need
 
+## Spec drafting, SteerDistill & Ultra AI PC (2026-11-14)
+- [x] Dataset request/handoff authored: `docs/DATASET-REQUEST-SPEC-STEERDISTILL-2026-11-14.md` (SteerDistill arXiv:2611.13410 + Draft-OPD; coding/math/science/tool + on-policy/spec-draft + redacted local-session mining; decontam/eval contract)
+- [ ] B1a/B1b/B2 (nyx): isolate 20.2 MB GDN snapshot cost in `kc_step2` (rollback path), add correct step2 stage timers, compare fused `rows8_b2` vs 2x`rows8` at 1T/6T — paired medians >=3
+- [ ] A0: median bench-spec (>=3 runs) over {pycode,docs,prose,goqa} with fixed slices + reconciled accounting (prefill/step/2-seq baselines)
+- [ ] A1/A3: static corpus spine (convert-time/indexed) ∪ dynamic n-gram acceptance sim on repetition-heavy + code-editing prompts; p-gram/skip-gram sim (token-identical verify)
+- [ ] B4: measure pass cost at N=4,N=8 (nyx/local) before wider/tree drafts
+- [ ] C1: probe OpenVINO **GenAI/toolkit** (not OVMS) on nyx in pre-seeded docker (`--device /dev/accel --device /dev/dri`), drafter/aux viability + sync cost; iGPU decode-verify rejected by BW parity
+- [ ] Design/ingest: build SteerDistill-style train/eval bundle per spec (once delivered) + mine/redact local AI coding sessions; define acceptance/Pass@k gates (paired CIs)
+- [ ] Stage lyre (zcoder@lyre, N100 avx2/avx_vnni, docker) with pack+corpus (no egress) for low-power contrast bench
+
 ## Compression, Pruning & Conversion
 - [ ] P0 guards enforced everywhere; verify
 - [ ] H3 progressive prune stages gated
