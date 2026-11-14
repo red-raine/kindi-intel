@@ -112,7 +112,7 @@ of the contaminated runs quoted above, with no other sign that the machine was b
 | 1 | int16 LUT + pack/unpack (`TL1_1`/`TL2_1`) | yes | **Rejected, measured.** The element-wise form the pack allows (81 entries, `vpgatherdd`) is **3.4-4.0x slower** than the pair table; the gather is the cost. See "The element-wise LUT" below. |
 | 2 | Element-wise `3^g` index (T-MAC) | partial | **Blocked, and moot.** `3^5 = 243` needs an 8-bit index, and the 81-entry form of the same idea already loses 3.4-4.0x to the pair table on a *smaller* table. No pack change can rescue it. |
 | 3 | Vector LUT, 1 lookup → N tokens | yes | **Enables #2, #4, #5.** Pays only when N > 1, which we do not have yet. |
-| 4 | Batched GEMV, N tokens per weight pass | yes | **Measured: 1.35x at N=2, bit-exact, and now wired into decode** via n-gram speculative verification. 8.92 -> 5.92 instructions per lookup, IPC 1.64 -> 1.49. Not a bandwidth win at all - it is an instruction win, which is why it works. End to end +1.18x at 0.86 draft acceptance, 1.48x ceiling. See below. |
+| 4 | Batched GEMV, N tokens per weight pass | yes | **Measured: 1.35x at N=2 on the 8-thread i9, and now wired into decode** via n-gram speculative verification. 8.92 -> 5.92 instructions per lookup, IPC 1.64 -> 1.49. Not a bandwidth win at all - it is an instruction win, which is why it works. End to end +1.18x at 0.86 draft acceptance, 1.48x ceiling - **on that host.** On the Core Ultra 9 with 6 P-cores the pass costs 3.131x a step and the arm reads 0.643x; the ratio, not the drafter, is the problem. See below. |
 | 5 | n-gram / prompt-lookup speculation | yes | **Top priority, with #4.** Draftless; no second model. |
 | 6 | Cache-aware LUT tiling | yes | 2-row-block sharing is done and is worth saving instructions, not bytes. Column tiling is **de-prioritised**: making the table L1-resident is worth 0-4%, which will not pay for a pack-format change. |
 | 7 | Mirror consolidation (`T[7-c] = -T[c]`) | yes | **Rejected, measured.** 0.63x and 0.55x, 0/9 wins in each warm interleaved run. The 16 KB table halves the table traffic and still loses, because the mirror index and the sign flip cost about five extra uops per weight word. See below. |
@@ -300,8 +300,13 @@ through the whole forward pass on one weight stream, and `kindi.cpu.generate_spe
 drafter. The details and the tables are in [BENCHMARKS.md](BENCHMARKS.md#two-token-speculative-decode-on-the-cpu-i9-9980hk-8-threads);
 the short version:
 
-- **Bit-exact.** The pass matches two sequential `kc_step` calls to `0.000e+00` on the logits and leaves `M`, conv, K
-  and V `array_equal`. Greedy output is identical token for token.
+- **Bit-exact, but only on an unfolded pack until 2026-11-13.** The pass matches two sequential `kc_step` calls to
+  `0.000e+00` on the logits and leaves `M`, conv, K and V `array_equal` — on a pack whose weights are not rotated.
+  On a rotated pack the second token's `Model` was built without `fold_on` and the arm **diverged from greedy on 4/4
+  prompts**; fixed, re-gated (`suite:speccheck`), and then measured on the Core Ultra 9, where it is **0.643x at the
+  same 0.715 acceptance** — the pass costs 3.131x a step on that host. See
+  [ACCELERATORS-2026.md](ACCELERATORS-2026.md#6b-speculative-decode--the-cpu-path-was-broken-is-now-exact-and-still-loses-on-nyx).
+  Greedy output is identical token for token on both hosts, now that it is exact.
 - **A two-token pass costs 1.351x one token**, so the ceiling is 1.48x at perfect draft acceptance, and break-even is
   an acceptance rate of 0.35. Measured +1.18x at 0.86 acceptance and +1.53x at 1.00.
 - The ceiling is 1.48x and not 2x because only the products batch. The RMS folds, the GDN recurrence, the attention

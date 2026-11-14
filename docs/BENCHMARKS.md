@@ -348,6 +348,21 @@ tested, and the recurrent state after the pass (every layer's `M`, every layer's
 `array_equal` to the state two sequential calls leave. `generate_spec` therefore reproduces plain greedy decoding
 token for token, which is asserted in every run below.
 
+> **Correction, 2026-11-13 — that held only on an unfolded pack, so read the `identical` column below with care.**
+> `kindi/cpu.py` builds the second token's `Model` without copying `fold_on`, so on a pack written with the Hadamard
+> rotation (`hadamard_block` set — everything `kindi convert` writes today) the pair ran token 1 through the stack
+> **unfolded**: token 0 exact, token 1 wrong, the recurrent state wrong, and `bench-spec` diverged from plain greedy
+> on 4/4 prompts. Copying the field makes the pair exact on both tokens and on the state, `kindi spec-check` green on
+> the fixture and on `bonsai-2b-v2`, and `bench-spec` **identical to greedy 4/4**. The tables in this section were
+> taken before the fold path reached the second Model (the fork's only other pack, `bonsai-1.7b`, is unfolded, which
+> is why nothing here tripped). Their *ratios* are pass-cost arithmetic that the bug does not change; their
+> `identical` cells are not evidence for a rotated pack. `suite:speccheck` now guards the case.
+>
+> **And the win is host-specific.** The same fixed path, same corpus, same 0.715 acceptance: **1.193x on the
+> i9-9980HK (16 threads), 0.643x on the Core Ultra 9 285H (6 P-cores pinned)** — the pass costs 1.602x a step there
+> and **3.131x** here, so the ceiling on the Core Ultra is 0.64x at *perfect* acceptance. Tables, and why TMAC or a
+> wider verify batch does not rescue it: [ACCELERATORS-2026.md](ACCELERATORS-2026.md#6b-speculative-decode--the-cpu-path-was-broken-is-now-exact-and-still-loses-on-nyx).
+
 The shipped single-token path was re-gated against llama.cpp after the `gdn`/`attn` split that made the pass possible:
 `kindi --pack ~/.kindi/packs/bonsai-2b verify` with `KINDI_DEVICE=cpu` gives **4/4 prompts PASS, 40/40 tokens each,
 "ALL PASS: token-exact with llama.cpp"**. Note what that gate does and does not cover: `verify` drives `generate`,

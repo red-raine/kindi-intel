@@ -8,7 +8,9 @@ row the lookup would have supplied, so injecting it back is bit-identical to ste
 an input vector instead of looking one up; `embed_row(tok)` returns the row that lookup would have produced. Loads a Kindi pack (kindi convert) and repacks the ternary weights into pair codes
 ("perm8": per 8-row block and 128-column group, 64 words of 32 bits; one vpermps gives 8 rows x 2 columns).
 kcpu.c is built on first use with gcc (-O3 -march=native -fopenmp) into KINDI_CPU_CACHE (default ~/.cache/kindi).
-Threads: OMP_NUM_THREADS (with OMP_PROC_BIND=close; on a two-socket host, the cores of one socket)."""
+Threads: OMP_NUM_THREADS (with OMP_PROC_BIND=close; on a two-socket host, the cores of one socket). On a hybrid
+Intel part (Arrow Lake / Alder Lake: P + E + LP-E tiers) the default is the P-core count pinned to the P cores, not
+`nproc`: see `topo_threads`. Set OMP_NUM_THREADS yourself to override."""
 import ctypes
 import json
 import os
@@ -23,6 +25,44 @@ DEFAULT_DIMS = {"layers": 24, "width": 2048, "ffn": 6144, "heads": 8, "kv_heads"
                 "groups": 16, "head_dim": 256, "rope_dim": 64, "state_size": 128, "gdn_inner": 2048,
                 "rope_base": 1e7, "full_attention_interval": 4}
 HERE = os.path.dirname(os.path.abspath(__file__))
+SYS_CPU = "/sys/devices/system/cpu"
+
+
+def _cpu_tiers():
+    """{max_khz: [cpu ids]} from cpufreq, or {} when the kernel exposes no per-cpu scaling data"""
+    tiers = {}
+    try:
+        names = [n for n in os.listdir(SYS_CPU) if n.startswith("cpu") and n[3:].isdigit()]
+    except OSError:
+        return {}
+    for n in names:
+        try:
+            with open(os.path.join(SYS_CPU, n, "cpufreq", "cpuinfo_max_freq")) as f:
+                khz = int(f.read().strip())
+        except (OSError, ValueError):
+            continue
+        tiers.setdefault(khz, []).append(int(n[3:]))
+    return tiers
+
+
+def topo_threads():
+    """(threads, cpus) for a hybrid part: the fastest tier only; (None, None) when the tiers are uniform.
+
+    The forward pass is one OpenMP parallel region with ~425 barriers per token, so every barrier waits for the
+    slowest worker and a single E core on a row band sets the pace for the whole token. Measured on an Intel Core
+    Ultra 9 285H (6 P @5.4 GHz, 8 E @4.5, 2 LP-E @2.5), Bonsai-2B pack, 32 tokens x3, median of 4 runs:
+    nproc=16 -> 5.8 tok/s, 8 (all P + 2 E) -> 47.5, 6 P pinned with OMP_PROC_BIND=close -> 63.6. So the default
+    `nproc` is a 10.9x loss on this class of CPU, and the thread count is what carries it, not the ISA: the same
+    build already emits AVX2 (1987 ymm instructions in libkcpu.so on that host).
+    """
+    tiers = _cpu_tiers()
+    if len(tiers) < 2:
+        return None, None
+    fastest = max(tiers)
+    cpus = tiers[fastest]
+    if len(cpus) >= sum(len(v) for v in tiers.values()):
+        return None, None
+    return len(cpus), sorted(cpus)
 F32 = np.float32
 PF = ctypes.POINTER(ctypes.c_float)
 PU8 = ctypes.POINTER(ctypes.c_uint8)
@@ -370,8 +410,21 @@ def _pair_views(pc, rec):
 class Engine(object):
     def __init__(self, pack, ctx=4096, clusters=None, log=print, threads=None, expert_resident=None):
         t0 = time.time()
+        self.topo = None
         if threads:
             os.environ["OMP_NUM_THREADS"] = str(threads)
+        elif not os.environ.get("OMP_NUM_THREADS"):
+            # before _lib(): libgomp reads OMP_* when it is loaded, not at the first parallel region
+            n, cpus = topo_threads()
+            if n:
+                os.environ["OMP_NUM_THREADS"] = str(n)
+                os.environ.setdefault("OMP_PROC_BIND", "close")
+                os.environ.setdefault("OMP_PLACES", "cores")
+                try:
+                    os.sched_setaffinity(0, set(cpus))
+                except (AttributeError, OSError):
+                    pass
+                self.topo = (n, cpus)
         self.pack = pack
         self.ctx = int(ctx)
         _pack_files(pack)                 # before _lib(): a wrong pack should not start a kernel build
@@ -559,8 +612,14 @@ class Engine(object):
         for k in ("D", "NL", "NFF", "NH", "NHKV", "HD", "NK", "HK", "NV", "CONV_CH", "HB", "rope_half",
                   "ctx", "vocab", "qhd", "qscale"):
             setattr(m2, k, getattr(m, k))
-        for k in ("L", "emb", "head", "out_norm", "sD", "sV", "sA", "sF", "cos_t", "sin_t"):
+        for k in ("L", "emb", "head", "out_norm", "sD", "sV", "sA", "sF", "cos_t", "sin_t", "fold_on"):
             setattr(m2, k, getattr(m, k))
+        # `fold_on` above is not a detail: a pack written with the Hadamard rotation has `fold_on = 1`, and a Model left
+        # at 0 runs every `fold()` as the identity - so the second token went through the whole stack unfolded while
+        # its weights were folded, and `kc_step2`'s second token was garbage on every rotated pack (measured
+        # 2026-11-13: token 0 exact, token 1 wrong, recurrent state wrong, on all 6 probe pairs). It went unnoticed
+        # because the 1.7b pack is unfolded, so both Models agreed at 0, and `kindi bench-spec` on a real pack was not
+        # in the suite. `kindi spec-check`'s "stop one token later" case is the first one that reads the second token.
         for k in _SCR:
             setattr(m2, k, _p(keep(np.zeros(sizes[k], dtype=F32))))
         m2.red = _p(keep(np.zeros(256, np.float64)), ctypes.POINTER(ctypes.c_double))
@@ -599,9 +658,10 @@ class Engine(object):
         self.tier = "auto"
         self._pick_tier(log=log)
         self.vocab = json.load(open(os.path.join(pack, "vocab.json")))
-        (log or (lambda *a: None))("kindi-cpu ready: %s, %s threads, ctx %d (%.1fs)%s" % (
+        (log or (lambda *a: None))("kindi-cpu ready: %s, %s threads, ctx %d (%.1fs)%s%s" % (
             man.get("model"), os.environ.get("OMP_NUM_THREADS", os.cpu_count()), self.ctx, time.time() - t0,
-            ", experts paged" if self.pager else ""))
+            ", experts paged" if self.pager else "",
+            ", hybrid: %d fast cores of %d, pinned" % (self.topo[0], os.cpu_count()) if self.topo else ""))
 
     # --------------------------------------------------------------- kernel tiers (bit-exact selection)
     TIERS = ((1, "scalar"), (2, "avx2"), (4, "q8"))

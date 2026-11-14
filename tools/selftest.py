@@ -40,9 +40,11 @@ class Result(object):
         self.name, self.status, self.detail = name, status, detail
 
 
-def _run(cmd, timeout=300):
+def _run(cmd, timeout=300, env=None):
     t0 = time.perf_counter()
-    p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+    if env:
+        env = dict(os.environ, **env)
+    p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout, env=env)
     return p.returncode, (p.stdout or "") + (p.stderr or ""), time.perf_counter() - t0
 
 
@@ -123,14 +125,18 @@ SUITES = [
     ("suite:routerfit", [sys.executable, "-m", "tools.expert_merge.routerfit", "--selftest"], "checks passed"),
     ("suite:moe_requant", [sys.executable, "-m", "tools.moe_requant.probe", "--selftest"], "checks passed"),
     ("suite:prepost", [sys.executable, "-m", "tools.prepost", "--selftest"], "prepost selftest: ok"),
+    # The fixture pack is folded by default, so "stop one token later" is the one case that reads the second token of
+    # the two-token pass - the case that reads `m2` and caught its missing `fold_on` on 2026-11-13.
+    ("suite:speccheck", [sys.executable, "-m", "kindi", "spec-check", "--tokens", "6"],
+     "transparent, stops included", {"KINDI_DEVICE": "cpu"}),
 ]
 
 
 def check_suites():
     results = []
-    for name, cmd, expect in SUITES:
+    for name, cmd, expect, *rest in SUITES:
         try:
-            rc, out, dt = _run(cmd)
+            rc, out, dt = _run(cmd, env=rest[0] if rest else None)
         except subprocess.TimeoutExpired:
             results.append(Result(name, "FAIL", "timed out"))
             continue

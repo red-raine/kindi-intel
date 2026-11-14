@@ -6,12 +6,24 @@
 - [ ] P2 funcscreen: run control-vs-merge64 separation when packs ready
 - [ ] MoE faithful control (H1): routed calibration/refit/distill plan + first gated experiment for qwen3moe
 
+## nyx (Intel Core Ultra 9 285H) - measured 2026-11-13
+
+- [x] Hybrid thread default fixed: `topo_threads()` picks the P-core count, pins, sets `OMP_PROC_BIND=close`; 5.83 -> **63.57 tok/s** (10.9x), 64.33 tok/s in Docker
+- [x] Bandwidth measured: CPU 6 P-cores **80.02 GB/s** read, iGPU SYCL **79.12 GB/s** - iGPU adds none, A5 holds
+- [x] Gate cost on nyx: **22.37 s** vs 82.80 s local for the same 64-token v1-vs-v2 walk (3.70x)
+- [x] kindi runs in Docker on nyx (`rsi/llamacpp-sycl` + host numpy + `--device /dev/dri --group-add 992 --group-add 44`)
+- [ ] Time a real prune job end to end (selftest timings only; they are startup-bound)
+- [ ] K6000: boot kernel 7.0.14-43 or `sudo dkms install nvidia/470.256.02 -k 7.1.5-finalboss-U1`
+- [ ] Decide `-mtune`: `-march=alderlake` and `x86-64-v3 -mtune=alderlake` both measured slower than `native` (sierraforest) in one run each - not a verdict yet
+- [ ] Containers on nyx have **no egress**; any future image must be pre-seeded
+
 ## Accelerators (`docs/ACCELERATORS-2026.md`)
 - [ ] A1 K6000: `sm_35` + CUDA 10.2 + CuPy 9.6, token-identity vs CPU engine, then tok/s, then paired NLL
 - [ ] A2 K6000 at 288 GB/s: 2B pack, 40 tokens, same prompt as the CPU numbers
 - [ ] A3 Arc Pro B50: one ternary GEMV in OpenCL C 3.0 behind a third `gpudrv` shim; achieved GB/s vs 224, kill under ~50
 - [ ] A4 Xe2 SIMD8/16/32: restate warp reductions (`__shfl_down_sync` is 32-wide on NVIDIA)
-- [ ] A6 `dspine` spec decode port from upstream; gate token-identical + acceptance + tok/s
+- [x] A6 killed on nyx (2026-11-13): the shipped n-gram drafter is exact and hits **0.715 acceptance**, and the arm is still **0.643x** because the two-token pass costs **3.131x** a step (local: 1.602x, 1.193x end to end). A wider verify batch or a TMAC GEMV does not fix that - both shorten the part that already batches
+- [ ] Re-measure the pass cost at N=4 and N=8 before any future drafter work: the N=8 kill is arithmetic from N=2, not measured
 - [ ] A5 iGPU: prefill offload only (decode is rejected: 4 Xe-LPG cores, no XMX, shares the CPU's DDR5)
 
 ## Autoresearch Lab & Infra
