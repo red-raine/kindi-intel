@@ -10,3 +10,11 @@
 ## Decisions
 - Correctness = token-identical to plain greedy (step2 ref). Shorter CoT acceptable only with outcome/verifier ≥ baseline (paired), not PPL/length.
 - Drafter reward = on-policy acceptance (exact). Big artifacts/logs outside repo.
+
+## Gate timing probe (nyx, 2026-11-14, shared host)
+Targeted sub-0.52 window: `scale-gate/prose.txt` offset 11176 (accept.py spine-frac 0.5 rest prompt 3), 1 prompt × 48+64, gate 0.55/32 tripped at 12/32 accepted (0.375). 4 runs, per-prompt ratios vs plain:
+- gated: 1.023×, 0.802×, 1.255×, 0.994× (tok/s 28.36, 22.25, 30.36, 28.08)
+- ungated: 1.176×, 1.047×, 1.184×, 0.901× (32.62, 29.03, 28.66, 25.44)
+- plain: 27.73, 27.73, 24.19, 28.24 tok/s
+
+**Conclusion:** timing inconclusive/noisy on this host at 64 generated tokens (high variance, arms cross); cannot prove or kill a speed win from these runs. Need longer runs, more prompts, or isolated host and median+CIs.

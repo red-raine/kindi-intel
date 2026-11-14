@@ -11,7 +11,7 @@ Make n-gram speculative decode faster (token-identical) and build an on-policy, 
 - **Datasets:** manifest `docs/ONPOLICY-DATASETS-2026-11-14.md`. Exec-verified seed extracted to `B:/models/scratch/exec_traces_ok_6032.jsonl` (6032/8752 ok, exec fields). Fable 4665 (needs outcome label), Opus raw events (needs reconstruction+label), Qwen3.8 code 14k scored. No decontam/license audit.
 
 ## In progress / next experiments
-- [ ] Gate timing proof/kill: reproduce sub-0.52 prose windows (accept spine-frac 0.5 gives 0.348/0.341 at prompts 3,5; offset-in-corpus ≈ 11176/11560) and run `tools.specbench.gate.py` ≥4 alternating runs, per-prompt medians + CIs; confirm pycode no-regress.
+- [~] Gate timing probe: prose offset 11176 (mine 14/34=0.412, gate tripped 12/32) ×4 runs on nyx gave noisy/inconclusive ratios (gated 0.80–1.26×, ungated 0.90–1.18× vs plain) — cannot prove/kill speed win; needs longer/isolated runs and per-prompt medians over more windows, plus pycode no-regress.
 - [ ] True edit/re-emit session trace (shared prefix, small diff, in-request reuse) and mine acceptance.
 - [ ] Outcome-gated shorter-CoT pilot on `exec_traces_ok_6032`: fixed items + re-exec/status verifier, paired compare full vs shortened where outcome ≥ baseline.
 - [ ] Expand draft-log mining by domain (narrative prose, Fable/Qwen3.8-sampled domains) to size learned-drafter headroom.
