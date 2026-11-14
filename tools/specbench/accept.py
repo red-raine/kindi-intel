@@ -111,6 +111,9 @@ def main(argv=None):
     ap.add_argument("--plen", type=int, default=48, help="prompt length in tokens")
     ap.add_argument("--spine-frac", type=float, default=0.5,
                     help="fraction of the token stream the spine is built from; prompts come from the rest")
+    ap.add_argument("--offset", type=int, default=0,
+                    help="skip this many tokens of the prompt side before the first window (default 0): acceptance "
+                         "is text-dependent, so a slice has to be nameable")
     ap.add_argument("--ctx", type=int, default=512)
     ap.add_argument("--shipped", action="store_true",
                     help="also run the shipped generate_spec on the same windows, to check the walk against it")
@@ -132,7 +135,8 @@ def main(argv=None):
     if len(rest) < a.plen + a.tokens + 8:
         raise SystemExit("accept: %s leaves %d tokens after the spine cut, too few for %d-token prompts"
                          % (a.corpus, len(rest), a.plen))
-    windows = [rest[i:i + a.plen] for i in range(0, len(rest) - a.plen - a.tokens, a.plen * 4)][:a.prompts]
+    start = max(0, min(len(rest) - a.plen - a.tokens - 1, a.offset))
+    windows = [rest[i:i + a.plen] for i in range(start, len(rest) - a.plen - a.tokens, a.plen * 4)][:a.prompts]
     print("accept: %s, %d tokens (%d in the spine), %d prompts of %d + %d generated"
           % (os.path.basename(a.corpus), len(ids), cut, len(windows), a.plen, a.tokens))
 

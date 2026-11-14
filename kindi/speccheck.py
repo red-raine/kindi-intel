@@ -210,6 +210,22 @@ def run(cfg, log=print, pack=None, tokens=8):
                 log("      the loop emitted %s, the plain run %s" % (emitted, want))
             if not same_tokens:
                 log("      Runner.tokens is %s, expected %s" % (runner.tokens, prompt + seq[:at]))
+    # the acceptance gate: a floor no request can hold, checked after the first draft, so the request must stop
+    # drafting after one pass and finish on plain steps - with the same tokens as a plain run
+    log("  %-32s %-24s %-6s %-8s %s" % ("acceptance gate trips", "-", "-", "-", "-"))
+    os.environ["KINDI_SPEC_GATE"], os.environ["KINDI_SPEC_GATE_N"] = "1.01", "1"
+    try:
+        st, finish, emitted, ok_seq = _served(eng, runner, tokz, prompt, seq, len(seq) - 1, "eos")
+    finally:
+        os.environ["KINDI_SPEC_GATE"], os.environ["KINDI_SPEC_GATE_N"] = "0.55", "32"
+    gated = st.get("gate_off_at") == 1 and st["drafted"] == 1 and _same(_snap(eng, len(runner.tokens)), states[len(seq) - 1])
+    log("  %-32s %-24s %-6s %-8s %s" % ("  after %s drafts" % st.get("gate_off_at"), "-",
+                                         "equal" if gated else "DIFFER",
+                                         "equal" if emitted == seq[:len(seq) - 1] else "DIFFER",
+                                         "drafted %d" % st["drafted"]))
+    if not gated or emitted != seq[:len(seq) - 1]:
+        ok = False
+        log("      the gate must stop drafting after one pass and leave a plain-run state and token list")
     log("")
     ok = _server_case(cfg, pack, log) and ok
     log("\n  %s" % ("the serving loop's pass is transparent, stops included" if ok else

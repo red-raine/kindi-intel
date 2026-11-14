@@ -354,3 +354,36 @@ different kernel — and the int8/VLUT kernels are not token-exact, so they cann
 **Not run this round:** no N=4 pass (no `kc_step4` exists; the VLUT export is int8 and inexact, so it bounds cost
 only); no repetition-heavy/edit-style corpus built yet; no lyre (N100) contrast point; the spine arm was a 4-token
 n-gram table over the corpus half, not a suffix automaton over it.
+
+## 16. Acceptance is corpus-dependent, and free prose crosses the break-even the wrong way
+
+The same walk (`tools/specbench/accept.py`, `bonsai-2b-v2`, 4 prompts of 48 + 48 per corpus, local i9) over the four
+`scale-gate` corpora, then 8 prompts on the two extremes because the spread is larger than the effect:
+
+| corpus | prompts | dynamic accepted / drafted | rate | projected `(1+p)/1.52` |
+|---|---:|---:|---:|---:|
+| docs | 4 | 158/183 | 0.863 | 1.23x |
+| pycode | 8 | 262/341 | 0.768 | **1.16x** |
+| goqa | 4 | 106/155 | 0.684 | 1.11x |
+| prose | 8 | 128/281 | **0.456** | **0.96x — a loss** |
+
+These are token counts, not timings, so they repeat exactly; only the tok/s side is noisy. The 4-prompt pycode row was
+0.879 and the 8-prompt row is 0.768 — the smaller sample was optimistic, which is why the table above carries the
+bigger one on both extremes. Note the drafted counts differ too (281 of 384 positions on prose, 341 on code): the
+drafter fires less often on prose and misses more when it does.
+
+The break-even for this kernel is **p > 0.52** (§13), and free prose sits at 0.456: on that corpus speculation costs
+about 4% where code and docs save 9–16%. A single flag cannot be right for both, so the feature has to know its own
+acceptance. `cache.Runner.spec_next` now gates on a running estimate (`KINDI_SPEC_GATE`, default 0.55 after `KINDI_SPEC_GATE_N`
+drafts, default 32): a request below the floor finishes on plain steps. `kindi spec-check` covers it (a floor the
+request cannot hold stops drafting after one pass and leaves a plain-run state). Whether it pays is **not yet
+established as a timed win**: on nyx prose (4 prompts of 48 + 96 from token 0, 2026-11-14) prompt 3 tripped the gate
+at 8/32 and the other three held 42–43/48–50, but the three-arm `tools/specbench/gate.py` comparison was dominated
+by run-to-run variance (plain 65.8 tok/s, gated 48.1, ungated 68.7 summed — so "ungated" read as a small win and
+"gated" as a loss on a slice whose first three prompts were above the floor). The mechanism is correct and
+token-identical; a clean paired timing claim needs the same host-drift discipline as §14 (≥4 runs, per-prompt
+medians) and is open.
+
+The spine's one real gain is on `goqa` (106 → 115 accepted, +8%, the largest of the four) — question phrasing repeats
+inside a corpus even when the answers do not. On the 8-prompt arm it still reads 269/366 vs 262/341, i.e. +7 tokens
+for +25 drafts: positive, small, and not enough to move a 0.52 threshold from 0.456.

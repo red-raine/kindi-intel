@@ -678,7 +678,13 @@ class Runner(object):
         request can use it: the pass returns greedy tokens, so a sampled request has nothing to verify a draft
         against. `drafter` replaces the n-gram drafter; `kindi spec-check` scripts one to make acceptance
         deterministic. KINDI_CPU_SPEC=1 turns this on. Default 0: measured through the server on the real pack it is
-        0.93-1.02x at agent-length prompts and 1.26-1.37x at short ones (docs/BENCHMARKS.md)."""
+        0.93-1.02x at agent-length prompts and 1.26-1.37x at short ones (docs/BENCHMARKS.md).
+
+        KINDI_SPEC_GATE is the acceptance floor this request must hold (default 0.55, measured break-even 0.52 at a
+        1.52x pass): after KINDI_SPEC_GATE_N drafts (default 32) the request stops drafting if it is below it. The
+        reason is that acceptance is corpus-dependent - 0.77 on code, 0.86 on docs, 0.46 on free prose, the last of
+        which makes speculation a ~4% loss - so a flag cannot be right for every request. Falling back to `step` is
+        token-identical by construction: the plain step is the reference the pass is verified against."""
         self._draft, self._pending, self._spec = None, None, None
         if not greedy or os.environ.get("KINDI_CPU_SPEC", "0") == "0":
             return False
@@ -692,6 +698,9 @@ class Runner(object):
             for t in self.tokens:                 # the prompt is the drafter's history
                 self._draft.push(t)
         self._spec = dict(passes=0, drafted=0, accepted=0, rejected=0)
+        self._gate = float(os.environ.get("KINDI_SPEC_GATE", "0.55"))
+        self._gate_n = int(os.environ.get("KINDI_SPEC_GATE_N", "32"))
+        self._gated_off = False
         return True
 
     def spec_next(self, tok):
@@ -708,6 +717,9 @@ class Runner(object):
             return nxt
         st = self._spec
         self._draft.push(tok)
+        if self._gated_off:                        # the request already failed its acceptance floor
+            st["passes"] += 1
+            return self.step(tok)
         d = self._draft.propose(1) if len(self.tokens) + 1 < self.eng.ctx else []
         st["passes"] += 1
         if not d:
@@ -719,11 +731,27 @@ class Runner(object):
             self._draft.push(d[0])
             self._pending = ahead
             st["accepted"] += 1
+            self._check_gate()
             return nxt
         self.eng.rollback()                        # back to the state after `tok`
         self.tokens.append(tok)
         st["rejected"] += 1
+        self._check_gate()
         return nxt
+
+    def _check_gate(self):
+        """Turn the rest of this request's drafting off when its acceptance is below the floor.
+
+        Called after a pass, once the request has drafted `_gate_n` tokens. It reads the per-draft hit rate: an
+        accepted draft yields one extra token, a rejected one costs a rollback, so the ratio that decides the trade
+        is accepted/drafted.
+        """
+        if self._gated_off or not self._gate or self._spec["drafted"] < self._gate_n:
+            return
+        if self._spec["accepted"] < self._gate * self._spec["drafted"]:
+            self._gated_off = True
+            self._spec["gate_off_at"] = self._spec["drafted"]
+            self._spec["gate_off_rate"] = round(self._spec["accepted"] / self._spec["drafted"], 4)
 
     def spec_stop(self):
         """The request is over: undo the pass's second token if it was never used.
