@@ -24,3 +24,25 @@ Also present (not fully sampled): `B:\datasets\trace-miner\` (canon/score/ship/m
 
 ## Not done / caveats
 - No license/source audit per dataset; no decontamination. “Validated” subsets are tiny for `domofon_*` (40) and `cot_debug_generated` (42). Opus traces are raw event streams, not SFT rows. No training or inference run against these sets. Schema/counts are spot samples, not a full scan.
+
+## On-policy draft-accept mining (nyx, 2026-11-14, `bonsai-2b-v2`, greedy, raw `KINDI_SPEC_GATE=0`)
+
+Mined via `tools/specbench/mine.py` (`KINDI_SPEC_LOG`, token-identical `step2` verifier), 6 prompts × (48+96) from offset 0, `scale-gate` corpora (edit trace 4 prompts). Per-draft JSONL logs kept on nyx (`~/specmine_*.jsonl`).
+
+| corpus | drafted | accepted | rate | per-prompt rates | note |
+|---|---:|---:|---:|---|---|
+| pycode | 273 | 169 | 0.619 | 0.94, 0.26, 0.75, 0.33, 0.83, 0.55 | high variance by window; 2/6 prompts < break-even 0.52 |
+| docs | 297 | 233 | 0.785 | 0.92, 0.42, 0.88, 0.63, 0.92, 0.96 | mostly high, one low window |
+| goqa | 301 | 244 | 0.811 | 1.00, 0.61, 0.86, 0.76, 0.81, 0.66 | above break-even |
+| prose (offset 0) | 298 | 233 | 0.782 | 0.92, 0.52, 0.85, 0.69, 0.71, 0.84 | front matter/repetitive start (consistent with earlier 0.71–0.76 shipped at offset 0) |
+| edit-trace (synthetic, small local diffs) | 193 | 150 | 0.777 | 0.83, 0.55, 0.82, 0.98 | not a real edit/re-emit trace; a true diff trace still needed |
+
+**Findings:** acceptance is strongly **request/window-dependent** within a corpus (pycode spans 0.26–0.94), confirming the gate’s premise; pooled rates can hide losing windows. Prose at offset 0 is high here but narrative slices measured 0.46–0.53 earlier — the log is the right unit for domain-specific drafter training/eval. The synthetic “edit-trace” did **not** show a ceiling effect (0.78); a corpus of actual re-emits with shared prefix/small diff remains unmeasured.
+
+## Outcome-gate seeds (sampled 2026-11-14)
+
+- `bitqwen/data/processed/execution_traces.jsonl` (8,752): status `ok` 6,032, `skipped_too_long` 1,908, `skipped_token_budget` 449, `failed_runtime` 252, `failed_nondeterministic` 86, `failed_timeout` 25; all rows carry exec fields (`status/error/stdout/return_value/trace`). → ready-made outcome labels for exec-grounded shorter-CoT selection (keep/shorten only where status/outcome holds).
+- `distilling/raw/Glint-Research_Fable-5-traces/fable5_cot_merged.jsonl` (4,665): uniform `claude-fable-5`, keys include `context,cot,output,completion,origin` — reasoning-rich but needs a per-task verifier/outcome attached.
+- Opus tool traces (`claude_code__claude-opus-4-6__high__enabled`, 808 events): alternating `user`/`assistant` events — require reconstruction into turns and outcome labeling before SFT/distill use.
+
+**Planning implication:** assemble outcome-labeled core as `execution_traces(ok)` + verifier-labeled Fable/Opus reconstructions + scored Qwen3.8 code, decontaminated against the chosen eval gate; mine draft logs over the same domains to co-train/select a drafter where acceptance < break-even.
