@@ -189,3 +189,48 @@ required for any real drafter change.
 - Implication: OpenVINO/NPU drafter-only experiments are *environment-feasible* on nyx if a draft
   model is small and sync overhead is measured; iGPU decode/verify remains bandwidth-parity-bound
   (~79 vs ~80 GB/s, §1/ACCELERATORS).
+
+## 11. B0 stage-timing probe on nyx (2026-11-13, one run, 6 P-cores, bonsai-2b-v2)
+
+Using `kc_get_times/kc_reset_times` (thread-0, sync-point accounting; `step2` does not emit the
+same per-stage `TS` transitions as `kc_step`, so non-GEMV work in `step2` is mis-bucketed — treat
+category split as indicative, totals as measured):
+
+| case | wall ms | gemv | embed | norm+fold | gdn-other | attn-other | ffn-other | head |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 step | 12.70 | **10.96** | 0.01 | 0.32 | 0.74 | 0.21 | 0.20 | 0.25 |
+| 2 sequential | 25.47 | 21.94 | 0.03 | 0.64 | 1.48 | 0.42 | 0.41 | 0.51 |
+| `step2` (2 tokens, 1 pass) | 32.75 | **15.95** | 14.20* | 2.24* | 0.00* | 0.00* | 0.00* | 0.26 |
+
+\*mis-bucketed in `step2` (per-token mids/silu/fold/snapshot/barriers fall outside gemv bucket).
+
+**Reading:** fused GEMVs cost **15.95 ms** for two tokens (~1.45× one step, saving ~6 ms vs 21.94 ms
+for two separate GEMV passes) — fusion helps the matmuls. But `step2` wall is 32.75 ms, so **~16.8 ms
+is non-GEMV/orchestration** vs ~3.5 ms non-GEMV in two sequential steps: ~13 ms excess. Dominant
+suspects (to isolate, not yet timed separately): **20.2 MB GDN-state snapshot memcpy per pair**
+(18 GDN layers × (NV·HK·HK + 3·CONV_CH) × 4 B = 18 × 1.122 MB, copied under `#pragma omp single`
+each `step2` for rollback) plus duplicated per-token `attn_mid`/`gdn_mid`/silu/fold passes and
+extra barriers. On the i9 (53 ms/step) this overhead was a small fraction; on nyx (13 ms/step) it
+erases the GEMV fusion gain.
+
+**Implication:** the fastest path to `t_step2/t_step < 2` on nyx is likely B1 (cut snapshot/serial
+overhead: snapshot-on-demand or cheaper rollback, fuse/deduplicate per-token non-GEMV work, reduce
+barriers) and B2 (test if fused `rows8_b2` beats 2×`rows8` on Lion Cove at 6T), before/alongside
+micro-tuning the GEMV kernel. Microbench shows the matmul fusion is *not* the culprit.
+
+## 12. Intel guidance mapped to measured reality (2026-11-13)
+
+Source notes: Intel “AI inference acceleration on Intel CPUs”, and the pasted Kindi/Core Ultra /
+OpenVINO GenAI plans. Mapped against evidence on this branch:
+
+| Suggestion | Fit here | Evidence / caveat |
+|---|---|---|
+| CPU P-core drafter + iGPU/XMX verify, USM zero-copy, avoid NPU for autoregressive draft | **Partly fits (draft placement), verify placement contradicted for decode** | Drafter is cheap CPU work (keep on P-cores). But decode/verify is weight-stream BW-bound and nyx measured **79.12 GB/s iGPU vs 80.02 GB/s CPU** on same DDR5 — iGPU verify adds no BW (§1). XMX/DPAS/SLM FlashAttention/INT8 KV writes are **prefill/TTFT** wins (compute-bound) — relevant to prefill, not to the decode-step speculation loss measured here. |
+| NPU for static prefill chunks, embeddings/rerank/aux in parallel | **Plausible, untested** | `/dev/accel/accel0` present; pre-seeded OpenVINO images available (C1). NPU drafter must beat P-core latency minus sync — not measured. |
+| N-gram / suffix-automaton spine (dynamic + static at convert), prompt lookup | **Aligned, but headroom nuanced** | Dynamic n-gram exists; A1 sim showed **no gain** (0.508→0.508) from longer contiguous matches on a low-repetition pycode sample — longer matches help repetition-heavy/editing workloads and with a **static corpus spine** (A3), not guaranteed generally. Token-identical verify required. |
+| `fast-head` / 2-tier hot-cold or HNSW over 248k vocab | **Aligned (prefill/decode head cost)** | `kindi fast-head` centroids (1,024) exist; HNSW/2-tier graph not built. Can cut head scan; must preserve/measure correctness of top-token selection. |
+| Hot-weight / expert co-activation reordering (METIS/spectral) at convert | **Plausible, untested** | Targets cache/SLM locality; needs calibration traces and a paired decode/quality measurement. Expert-row permutation exists for prune/merge, not for locality. |
+| Ternary micro-tile DAG / dictionary dedup | **Speculative** | LUT side (tmac) exists but no measured win over pair-coded GEMV; compression vs decode overhead must be measured. |
+| AVX-VNNI / AMX on CPU | **Scoped, relevant to int8 paths** | nyx has `avx_vnni`; current hot GEMV is float-permute/ternary pair-code (not dpbusd int8). Useful if/when an int8/q8 bit-exact-fast path is viable. |
+| Gated-DeltaNet state snapshot/ring buffer for speculative verify | **Directly relevant** | We already snapshot GDN state per `step2` (20.2 MB, B0 suspect). A cheaper ring-buffer/rollback scheme is a concrete B1 experiment. |
+
