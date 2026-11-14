@@ -168,42 +168,114 @@ def lossless_gate(baseline_pack=None, candidate_pack=None, corpus=None, tokens=0
     return out
 
 
+
+# --- status tracking (sidecar / MiniMinion-compatible rows) -------------------
+
+STATUS_HOME = os.environ.get(
+    "AUTORESEARCH_STATUS_HOME", os.path.join(os.getcwd(), "tools", "autoresearch_status")
+)
+
+def _row_path(run_id: str):
+    return os.path.join(STATUS_HOME, f"{run_id}.json")
+
+def record_status(run_id=None, status="gated", *, artifact=None, dataset=None, decision=None,
+                  note=None, owner=None, version=None, extra=None):
+    """Write one auditable status row for a gated experiment / sidecar run."""
+    if run_id is None:
+        import uuid
+        run_id = str(uuid.uuid4())
+    from datetime import datetime, timezone
+    ts = datetime.now(timezone.utc).isoformat()
+    row = {
+        "run_id": run_id, "status": status, "ts": ts,
+        "artifact": artifact, "dataset": dataset, "decision": decision,
+        "note": note, "owner": owner, "version": version, "extra": extra or {},
+    }
+    os.makedirs(STATUS_HOME, exist_ok=True)
+    path = _row_path(run_id)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(row, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, path)
+    return row
+
+def read_row(run_id):
+    path = _row_path(run_id)
+    if not os.path.exists(path):
+        return None
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+def list_rows(suffix=None):
+    if not os.path.isdir(STATUS_HOME):
+        return []
+    out = []
+    for name in sorted(os.listdir(STATUS_HOME)):
+        if not name.endswith(".json"):
+            continue
+        if suffix is not None and not name.startswith(suffix):
+            continue
+        with open(os.path.join(STATUS_HOME, name), "r", encoding="utf-8") as f:
+            out.append(json.load(f))
+    return out
+
+def _status_cli(argv):
+    if len(argv) < 2:
+        print("usage: python -m tools.autoresearch_eval status <run_id> <status> [--note TEXT] [--extra K V ...]", file=sys.stderr)
+        return 2
+    run_id, status = argv[0], argv[1]
+    note = None
+    extra = {}
+    rest = argv[2:]
+    i = 0
+    while i < len(rest):
+        k = rest[i]
+        if k == "--note":
+            note = rest[i + 1]; i += 2
+        elif k == "--extra":
+            extra[rest[i + 1]] = rest[i + 2]; i += 3
+        else:
+            print(f"unrecognized token: {k}", file=sys.stderr); return 2
+    row = record_status(run_id, status, note=note, extra=extra)
+    print(json.dumps(row, indent=2, ensure_ascii=False))
+    return 0
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="tools.autoresearch_eval", description="Mechanical evaluator for lossless conversion autoresearch")
-    ap.add_argument("--baseline", help="baseline/reference pack path")
-    ap.add_argument("--candidate", help="candidate pack path")
+    argv = sys.argv[1:] if argv is None else list(argv)
+    # sidecar/status mode
+    if argv and argv[0] == "status":
+        return _status_cli(argv[1:])
+    ap = argparse.ArgumentParser(prog="tools.autoresearch_eval")
+    ap.add_argument("--baseline", help="baseline pack dir or file (reference arm)")
+    ap.add_argument("--candidate", help="candidate pack dir or file")
     ap.add_argument("--corpus", help="held-out corpus file or directory for paired NLL")
-    ap.add_argument("--tokens", type=int, default=0)
+    ap.add_argument("--tokens", type=int, default=0, help="cap tokens (0 = use corpus)")
     ap.add_argument("--ctx", type=int, default=0)
     ap.add_argument("--block", type=int, default=32)
     ap.add_argument("--prefill", type=int, default=0)
-    ap.add_argument("--max-delta", type=float, default=0.02)
-    ap.add_argument("--funcscreen-baseline")
-    ap.add_argument("--funcscreen-candidate")
-    ap.add_argument("--prepost-baseline")
-    ap.add_argument("--prepost-candidate")
-    ap.add_argument("--json", dest="json_out")
+    ap.add_argument("--max-delta", type=float, default=0.02, help="max acceptable NLL regression (candidate worse)")
+    ap.add_argument("--funcscreen-baseline", help="baseline funcscreen run JSON")
+    ap.add_argument("--funcscreen-candidate", help="candidate funcscreen run JSON")
+    ap.add_argument("--prepost-baseline", help="baseline prepost run JSON")
+    ap.add_argument("--prepost-candidate", help="candidate prepost run JSON")
+    ap.add_argument("--json", dest="out_json", help="write result JSON")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args(argv)
-
     log = (lambda *a: None) if args.quiet else print
-    res = lossless_gate(
-        baseline_pack=args.baseline, candidate_pack=args.candidate, corpus=args.corpus,
-        tokens=args.tokens, ctx=args.ctx, block=args.block, prefill=args.prefill,
-        max_delta=args.max_delta,
-        funcscreen_baseline=args.funcscreen_baseline, funcscreen_candidate=args.funcscreen_candidate,
-        prepost_baseline=args.prepost_baseline, prepost_candidate=args.prepost_candidate,
-        log=log,
-    )
-    s = json.dumps(res, indent=2, sort_keys=True, ensure_ascii=False)
-    if args.json_out:
-        os.makedirs(os.path.dirname(args.json_out) or ".", exist_ok=True)
-        with open(args.json_out, "w", encoding="utf-8") as f:
-            f.write(s)
-        log("wrote %s" % args.json_out)
-    else:
-        print(s)
-    # exit 0 if gated/pass, 1 if killed, 2 if open/not_run (non-fatal but not a pass)
+    res = lossless_gate(args.baseline, args.candidate, args.corpus, tokens=args.tokens, ctx=args.ctx,
+                        block=args.block, prefill=args.prefill, max_delta=args.max_delta,
+                        funcscreen_baseline=args.funcscreen_baseline, funcscreen_candidate=args.funcscreen_candidate,
+                        prepost_baseline=args.prepost_baseline, prepost_candidate=args.prepost_candidate, log=log)
+    if args.out_json:
+        os.makedirs(os.path.dirname(args.out_json) or ".", exist_ok=True)
+        with open(args.out_json, "w", encoding="utf-8") as f:
+            json.dump(res, f, indent=2, ensure_ascii=False)
+    if not args.quiet:
+        v = res.get("verdict"); d = res.get("delta_nll"); lo = res.get("ci_lo"); hi = res.get("ci_hi")
+        log("autoresearch_eval verdict=%s delta=%s ci=[%s,%s] tokens=%s pass=%s" % (v, d, lo, hi, res.get("tokens"), res.get("pass")))
+        if res.get("not_run"):
+            log("  not_run: %s" % ", ".join(res["not_run"]))
     if res.get("verdict") == "gated":
         return 0
     if res.get("verdict") == "killed":
@@ -212,4 +284,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
