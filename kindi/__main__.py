@@ -159,7 +159,7 @@ def cmd_drift(cfg, a):
 
 def cmd_bench_spec(cfg, a):
     from .benchspec import run
-    return run(cfg, log=log, text=a.text, n=a.tokens, prompts=a.prompts, plen=a.prompt_len)
+    return run(cfg, log=log, text=a.text, n=a.tokens, prompts=a.prompts, plen=a.prompt_len, offset=a.offset)
 
 
 def cmd_spec_check(cfg, a):
@@ -354,6 +354,9 @@ def main(argv=None):
     s.add_argument("--prompts", type=int, default=8, help="how many prompts (default 8)")
     s.add_argument("--prompt-len", dest="prompt_len", type=int, default=48,
                    help="prompt length in tokens, i.e. the drafter's history (default 48)")
+    s.add_argument("--offset", type=int, default=0,
+                   help="skip this many tokens before the first prompt window (default 0): acceptance is "
+                        "text-dependent, so a slice has to be nameable to be compared")
     s = sub.add_parser("spec-check", help="check the CPU serving loop's two-token pass and its stop path")
     s.add_argument("--tokens", type=int, default=8, help="greedy tokens to run (default 8)")
     s = sub.add_parser("serve", help="run the OpenAI-compatible server")

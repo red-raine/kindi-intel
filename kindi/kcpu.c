@@ -1717,6 +1717,7 @@ KCAPI int kc_step2(Model* m, Model* b, int t0, int t1, int pos, int head, int* o
           float* ya[3] = {m->qn, m->kr, m->vv}; float* yb[3] = {b->qn, b->kr, b->vv};
           gemv2(m, 3, a, ya, yb, m->xp, b->xp);
         }
+        TS(4);                                   /* the two per-token attention mids are not shared */
         attn_mid(m, L, pos, il);
         attn_mid(b, L, pos + 1, il);
       } else {
@@ -1727,21 +1728,27 @@ KCAPI int kc_step2(Model* m, Model* b, int t0, int t1, int pos, int head, int* o
           float* ya[2] = {m->qkv, m->zv}; float* yb[2] = {b->qkv, b->zv};
           gemv2(m, 2, a, ya, yb, m->xp, b->xp);
         }
+        TS(3);                                   /* the two per-token GDN mids and the snapshot */
         gdn_mid(m, L);
         if(snap){
-          /* The state after token 0 (all layers), so a rejected draft rolls back without replaying token 0. One
-             thread only, and the region's implicit barrier keeps token 1 out of L->M and L->conv until it is
-             copied: gdn_mid(b, ...) rewrites conv almost at once, so an unsynchronised copy loses it. */
-          #pragma omp single
+          /* The state after token 0, so a rejected draft can roll back without replaying token 0. gdn_mid(m) has just
+             written L->M/L->conv and gdn_mid(b) must not touch them until they are copied, so every thread copies a
+             slice and the worksharing loop's implicit barrier orders that copy before token 1 runs. It used to be a
+             memcpy on one thread inside `omp single`, which left the other threads idle and put ~18.9 MB per pass
+             through a single core's store path. */
           {
             const size_t sz = (size_t)m->NV * m->HK * m->HK, cz = (size_t)3 * m->CONV_CH;
             float* o = snap + (size_t)il * (sz + cz);
-            memcpy(o, L->M, sz * sizeof(float));
-            memcpy(o + sz, L->conv, cz * sizeof(float));
+            int k;                                    /* signed: MSVC refuses an unsigned omp index */
+            #pragma omp for schedule(static)
+            for(k = 0; k < (int)sz; ++k) o[k] = L->M[k];
+            #pragma omp for schedule(static)
+            for(k = 0; k < (int)cz; ++k) o[sz + (size_t)k] = L->conv[k];
           }
         }
         gdn_mid(b, L);
       }
+      TS(5);                                     /* the fused output product's time goes to the FFN stage */
       {
         const Mat* a[1] = {L->is_attn ? &L->o : &L->ssm_out};
         float* ya[1] = {m->y}; float* yb[1] = {b->y};

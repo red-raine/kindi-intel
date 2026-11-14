@@ -36,10 +36,12 @@
 
 ## Spec drafting, SteerDistill & Ultra AI PC (2026-11-14)
 - [x] Dataset request/handoff authored: `docs/DATASET-REQUEST-SPEC-STEERDISTILL-2026-11-14.md` (SteerDistill arXiv:2611.13410 + Draft-OPD; coding/math/science/tool + on-policy/spec-draft + redacted local-session mining; decontam/eval contract)
-- [ ] B1a/B1b/B2 (nyx): isolate 20.2 MB GDN snapshot cost in `kc_step2` (rollback path), add correct step2 stage timers, compare fused `rows8_b2` vs 2x`rows8` at 1T/6T — paired medians >=3
-- [ ] A0: median bench-spec (>=3 runs) over {pycode,docs,prose,goqa} with fixed slices + reconciled accounting (prefill/step/2-seq baselines)
+- [x] B1a/B1b/B2 (nyx, 2026-11-14): paired probe `tools/specbench/probe.py` — `step2` is **1.52x** one step (20.3 ms vs 13.1), snapshot **0.14–1.64 ms** (not the 13 ms §11 suspected), `rollback` 1.6 ms; `step2` now emits its own `TS` stages (gemv 18.60 of 20.34 ms) and the snapshot copy is spread across threads. §11's attribution withdrawn; B2 answered (fusion already right).
+- [x] A0 on nyx: **1.09x** (median of 4 runs, per-prompt median 1.11x) at acceptance 0.74–0.79, replacing the 0.643x single run; `bench-spec` now reports per-prompt ratios, host load and `--offset` slices. Still open: the same walk on {docs,prose,goqa}.
+- [x] A3 spike: `tools/specbench/accept.py` — spine ∪ dynamic and longest-suffix both land at **157/192** accepted tokens vs 153 for the shipped drafter, i.e. +1% end-to-end; a static corpus spine is not the lever at p≈0.86
+- [ ] A0 (rest): median bench-spec (>=4 runs) on {docs,prose,goqa} with fixed slices; the nyx pycode row is done (1.09x)
 - [ ] A1/A3: static corpus spine (convert-time/indexed) ∪ dynamic n-gram acceptance sim on repetition-heavy + code-editing prompts; p-gram/skip-gram sim (token-identical verify)
-- [ ] B4: measure pass cost at N=4,N=8 (nyx/local) before wider/tree drafts
+- [ ] B4: measure pass cost at N=4,N=8 (nyx/local) before wider/tree drafts — needs a `kc_step4` (no N>2 pass exists); the int8 VLUT export bounds cost only, it is not verifiable
 - [ ] C1: probe OpenVINO **GenAI/toolkit** (not OVMS) on nyx in pre-seeded docker (`--device /dev/accel --device /dev/dri`), drafter/aux viability + sync cost; iGPU decode-verify rejected by BW parity
 - [ ] Design/ingest: build SteerDistill-style train/eval bundle per spec (once delivered) + mine/redact local AI coding sessions; define acceptance/Pass@k gates (paired CIs)
 - [ ] Stage lyre (zcoder@lyre, N100 avx2/avx_vnni, docker) with pack+corpus (no egress) for low-power contrast bench

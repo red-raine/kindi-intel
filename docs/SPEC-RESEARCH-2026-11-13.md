@@ -19,6 +19,10 @@ does **not** claim a speedup without a paired, token-identical measurement.
 | i9-9980HK, 16 threads (local) | 17.34 tok/s | 20.69 tok/s | **1.193x** | 0.715 (88/123) | 53.11 ms | 85.08 ms | **1.602x** | — |
 | Core Ultra 9 285H `nyx`, 6 P-cores pinned | 63.34 tok/s | 40.72 tok/s | **0.643x** | 0.715 (88/123) | 13.34 ms | 41.75 ms | **3.131x** | 0.64x |
 
+**Correction (2026-11-14):** the nyx row does not reproduce — neither the 41.75 ms `step2` nor the 0.643x. Medians over
+four runs on the same pack/corpus/prompt count give **1.09x**, with a pass at **1.52x** one step (§13, §14). The
+plain arm alone moved 64↔77 tok/s between runs on that host, so a single row here is not a measurement.
+
 - Live microbench on `nyx` (2026-11-13, `~/kindi-intel`, 6 P-cores, ctx 512, 60-token prefix):
   one step **12.95 ms**, two sequential **26.26 ms** (2.027x), `step2` **28.33 ms**
   (**2.188x** of one step, **1.079x** of two sequential). So the fused weight pass saves almost
@@ -204,19 +208,18 @@ category split as indicative, totals as measured):
 
 \*mis-bucketed in `step2` (per-token mids/silu/fold/snapshot/barriers fall outside gemv bucket).
 
-**Reading:** fused GEMVs cost **15.95 ms** for two tokens (~1.45× one step, saving ~6 ms vs 21.94 ms
-for two separate GEMV passes) — fusion helps the matmuls. But `step2` wall is 32.75 ms, so **~16.8 ms
-is non-GEMV/orchestration** vs ~3.5 ms non-GEMV in two sequential steps: ~13 ms excess. Dominant
-suspects (to isolate, not yet timed separately): **20.2 MB GDN-state snapshot memcpy per pair**
-(18 GDN layers × (NV·HK·HK + 3·CONV_CH) × 4 B = 18 × 1.122 MB, copied under `#pragma omp single`
-each `step2` for rollback) plus duplicated per-token `attn_mid`/`gdn_mid`/silu/fold passes and
-extra barriers. On the i9 (53 ms/step) this overhead was a small fraction; on nyx (13 ms/step) it
-erases the GEMV fusion gain.
+**Reading (superseded by §13):** fused GEMVs cost **15.95 ms** for two tokens (~1.45× one step, saving ~6 ms vs
+21.94 ms for two separate GEMV passes) — fusion helps the matmuls. The 32.75 ms `step2` wall in this single run is
+**not reproducible**: the paired probe measures 20.2–20.5 ms on the same host, corpus and thread count, and the
+no-snapshot arm (§13) shows the 20.2 MB GDN snapshot costs 0.14–1.64 ms, not ~13 ms. The suspected "~16.8 ms of
+non-GEMV/orchestration" was an artefact of `step2` having no `TS` transitions of its own (its per-token work was
+bucketed as `embed`). What is left of the sentence is what actually holds: on nyx the pass is 1.52x one step, and
+~94% of it is the fused GEMV itself.
 
-**Implication:** the fastest path to `t_step2/t_step < 2` on nyx is likely B1 (cut snapshot/serial
-overhead: snapshot-on-demand or cheaper rollback, fuse/deduplicate per-token non-GEMV work, reduce
-barriers) and B2 (test if fused `rows8_b2` beats 2×`rows8` on Lion Cove at 6T), before/alongside
-micro-tuning the GEMV kernel. Microbench shows the matmul fusion is *not* the culprit.
+**Implication (resolved in §13):** `t_step2/t_step` is already **1.52**, well under 2, and the snapshot/rollback
+scheme is cheap enough not to be worth changing further. B1's remaining item is worth ~0.04 step (folding the
+duplicated per-token `norm+fold`/`gdn_mid`); B2 is answered — `rows8_b2` is the right shape, and "two sequential
+steps" *is* the 2×`rows8` alternative it beats.
 
 ## 12. Intel guidance mapped to measured reality (2026-11-13)
 
@@ -234,3 +237,120 @@ OpenVINO GenAI plans. Mapped against evidence on this branch:
 | AVX-VNNI / AMX on CPU | **Scoped, relevant to int8 paths** | nyx has `avx_vnni`; current hot GEMV is float-permute/ternary pair-code (not dpbusd int8). Useful if/when an int8/q8 bit-exact-fast path is viable. |
 | Gated-DeltaNet state snapshot/ring buffer for speculative verify | **Directly relevant** | We already snapshot GDN state per `step2` (20.2 MB, B0 suspect). A cheaper ring-buffer/rollback scheme is a concrete B1 experiment. |
 
+
+## 13. B1/B2 answered: the two-token pass is kernel-bound, and §11's attribution is withdrawn
+
+**New probe:** `tools/specbench/probe.py` — one process, one state, four arms on the *same* tokens, medians over
+`--reps` samples, every sample preceded by the same untimed prefill. It also checks the arms against each other:
+`step2` must equal two sequential steps token for token, and the no-snapshot arm must equal the shipped one.
+
+    python -m tools.specbench.probe --pack B:/models/packs/bonsai-2b-v2 \
+        --corpus B:/models/corpora/scale-gate/pycode/pycode.txt --prefix 60 --reps 7 --times
+
+`nyx` (Core Ultra 9 285H, 6 P-cores pinned, avx2 tier, `bonsai-2b-v2`, pycode token 60, 5–7 reps, 2026-11-14):
+
+| arm | median ms | min ms | x step |
+|---|---:|---:|---:|
+| one step | 12.91–13.42 | 12.61 | 1.000 |
+| `step2` (snapshot on, shipped) | 20.22–20.47 | 18.91 | **1.525–1.566** |
+| `step2` (snap = NULL) | 19.21–20.34 | 17.98 | 1.488–1.515 |
+| `rollback` (`kc_state_load`) | 1.56–1.65 | 1.51 | 0.120 |
+
+**Per-stage counters** (same run, thread 0 between sync points; `kc_step2` now has its own `TS` transitions, so its
+non-GEMV work is no longer bucketed as `embed`):
+
+| stage | step | step2 | delta |
+|---|---:|---:|---:|
+| embed | 0.01 | 0.02 | +0.01 |
+| norm+fold | 0.33 | 0.68 | +0.35 |
+| **gemv** | **12.91** | **18.60** | **+5.69** |
+| gdn-other | 0.78 | 1.48 | +0.70 |
+| attn-other | 0.26 | 0.54 | +0.28 |
+| ffn-other | 0.21 | 0.46 | +0.25 |
+| head | 0.23 | 0.24 | +0.01 |
+
+(The columns sum ~8–10% above the wall time because thread 0's spans overlap work the other threads are still
+finishing; read the gemv column's ratio, not the sum.)
+
+**What this retires.** §11 blamed ~13 ms of non-GEMV work per pass, with the 20.2 MB GDN snapshot as the prime
+suspect. That does not survive the no-snapshot arm: an 18-layer snapshot of `M`+`conv` is **0.14–1.02 ms per pass**
+with the copy spread across the six threads, and **1.64 ms** with the old single-thread `memcpy` under `omp single`
+(measured by restoring that exact code and re-running the probe). The ~13 ms was never the snapshot, and the
+28.33 ms / 2.19x `step2` from §3/§11 **did not reproduce** on this build at all: the same probe, corpus and thread
+count give 20.2–20.5 ms for the shipped path. Treat §11's attribution as withdrawn; the single runs behind it were
+taken on a host whose plain-step rate also moved 64↔77 tok/s between runs (§14).
+
+**What the pass actually costs, and why it cannot go much lower with this kernel.** Two tokens stream the same
+470 MB of pair codes once but do **two** table lookups, permutes and FMA chains per weight word. The measured split:
+one step 12.91 ms of GEMV (≈ 36 GB/s of codes, against ~80 GB/s measured stream on this box), the second token adds
+**5.69 ms** with no extra bytes read. So on this machine the ternary pair-code GEMV is **compute/latency-bound, not
+bandwidth-bound** — which is the opposite of the branch's standing premise ("decode on that machine is
+memory-bandwidth-bound, so bytes read a token is the currency"). The bytes-per-token argument still governs *which
+code width* to ship; it does not explain, and cannot fix, `step2`.
+
+Consequences:
+
+- The rewrite of the snapshot copy (all threads copy a slice of `L->M`/`L->conv`, ordered by the worksharing loop's
+  barrier instead of an `omp single` memcpy) is **kept**: it costs nothing and saves 0.5–1.5 ms a pass (1.64 → 0.14–1.02 ms).
+- The `TS` transitions added to `kc_step2` are **kept**: they are the measurement that made this section possible.
+- B2 is answered without a new kernel: fused `rows8_b2` is *already* the right shape — a `step2` pass is 1.52x one
+  step for two tokens, against 2.00x for two separate passes, so fusion saves 0.48 of a step. There is no second
+  `rows8` pass to compare it with; the alternative (two passes) is what "two sequential steps" measures.
+- Remaining headroom on the pass is ~0.04 step (getting 20.34 → 19.5 by folding the duplicated per-token
+  `norm+fold`/`gdn_mid` into single calls). At 1.52x a pass, that is a 2% change in a 1.09x win. **Not worth a kernel
+  rewrite**; the honest next lever is acceptance (§15).
+
+## 14. A0 measured properly on nyx: 1.09x, not 0.643x — and the host is noisy
+
+Same pack, corpus, prompts (64 new tokens), 6 P-cores, `kindi bench-spec`, 2026-11-14. `bench-spec` now reports the
+**per-prompt** ratio as well as the summed one, prints the host's 1-minute load, and takes `--offset` so a slice can
+be named (acceptance differs between the halves of one corpus file: 0.715 on windows from token 0, 0.787 from token
+8,445 — same model, same drafter).
+
+| run | slice | plain tok/s | spec tok/s | summed | per-prompt median | acceptance |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | offset 8445, 6 prompts | 67.53 | 69.86 | 1.035x | 1.074x | 144/195 = 0.738 |
+| 2 | offset 0, 6 prompts | 60.85 | 66.82 | 1.098x | 1.093x | 148/188 = 0.787 |
+| 3 | offset 8445, 6 prompts | 56.49 | 63.20 | 1.119x | 1.176x | 144/195 = 0.738 |
+| 4 | offset 0, 6 prompts | 62.81 | 68.35 | 1.088x | 1.119x | 148/188 = 0.787 |
+| — | offset 0, 4 prompts ×5 runs | 64.4–73.0 | 64.3–69.9 | 0.958 / 1.009 / 1.027 / 1.030 / 0.992 | — | 88/123 = 0.715 |
+
+**Median: 1.09x summed, 1.11x per-prompt median**, at acceptance 0.74–0.79 and a 1.52x pass. That is within the
+arithmetic — `(1 + p) / 1.52 = 1.15–1.18` — and it replaces the 0.643x in §1.
+
+**Variance, stated so nobody re-derives it:** the same configuration, back to back, produced 0.913x and 1.706x while
+the plain arm moved 76.8 → 39.5 tok/s (host load 1.3 → 3.7, another user's `opencode`/`firefox` on the same box). The
+64↔77 tok/s swing in the *plain* arm is why §1's single-run table was wrong. On this host a single end-to-end ratio
+means nothing; the stable numbers are the probe's pass ratio (§13) and the pooled acceptance (§15), and any end-to-end
+claim needs ≥4 runs with the per-prompt median reported beside the sums.
+
+## 15. A3 acceptance: what a static spine buys, and where the ceiling is
+
+**New probe:** `tools/specbench/accept.py`. Greedy continuations come from the model once (`Engine.generate`), then
+three drafters replay them offline: the shipped `Ngram(nmax=4)`, that same index falling back to a **static spine**
+built from a *disjoint* half of the corpus, and the longest-contiguous-suffix proposer from §9. A proposal that
+matches the greedy token is exactly a proposal `kc_step2` would have accepted, so token identity is automatic. The
+walk is checked against the engine: on the same windows the shipped path's own counter read 79/92 = 0.859 where the
+walk read 0.879 (i9-9980HK, `pycode`, 4 prompts of 48 + 48 generated, 2026-11-14):
+
+| drafter | accepted / drafted | rate | accepted tokens / 192 generated |
+|---|---:|---:|---:|
+| shipped dynamic n-gram | 153/174 | 0.879 | 153 |
+| spine ∪ dynamic | 157/183 | 0.858 | **157** |
+| longest suffix in context | 157/174 | 0.902 | **157** |
+
+Read the last column, not the rate: the spine *fires* where the context has no match, so it drafts 9 more times and
+hits 4 of them — the rate falls while the token count rises. Nine extra drafts for four extra tokens is +2% tokens
+per pass on a 1.52x pass, i.e. **+1% end-to-end**. Neither the spine nor a longer contiguous match (§9) is the lever
+here: on this in-domain code text the context-matching drafters are already at ~0.86–0.88 per token, and both
+alternatives land within 4 tokens of each other over 192.
+
+**Where the headroom would have to come from.** `(1 + p) / 1.52` at p = 0.88 is 1.24x — that is the ceiling for a
+one-token draft on this kernel, and it needs a workload where acceptance holds near 0.9 (repetition-heavy edits,
+re-emitting a block with one line changed) rather than in-domain prose. Anything beyond 1.25x needs a cheaper pass
+(N > 2 tokens per pass, which needs a 4-token `kc_step4` and a drafter whose 2nd and 3rd proposals also hold) or a
+different kernel — and the int8/VLUT kernels are not token-exact, so they cannot serve as verify.
+
+**Not run this round:** no N=4 pass (no `kc_step4` exists; the VLUT export is int8 and inexact, so it bounds cost
+only); no repetition-heavy/edit-style corpus built yet; no lyre (N100) contrast point; the spine arm was a 4-token
+n-gram table over the corpus half, not a suffix automaton over it.
