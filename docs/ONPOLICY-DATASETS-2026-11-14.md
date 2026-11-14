@@ -46,3 +46,11 @@ Mined via `tools/specbench/mine.py` (`KINDI_SPEC_LOG`, token-identical `step2` v
 - Opus tool traces (`claude_code__claude-opus-4-6__high__enabled`, 808 events): alternating `user`/`assistant` events — require reconstruction into turns and outcome labeling before SFT/distill use.
 
 **Planning implication:** assemble outcome-labeled core as `execution_traces(ok)` + verifier-labeled Fable/Opus reconstructions + scored Qwen3.8 code, decontaminated against the chosen eval gate; mine draft logs over the same domains to co-train/select a drafter where acceptance < break-even.
+
+## Follow-up mining (nyx, 2026-11-14)
+
+- **Edit/re-emit corpus** (`tools/specbench/corpora/edit_reemit_pycode.txt`, 5 blocks = original + 4 localized revisions of the same functions): 194/285 = **0.681**, per-prompt 0.735, 0.610, 0.750, 0.717, 0.774, **0.455** (6×48+96). Despite large repeated spans, the 4-gram n-gram draft did not reliably capitalize (one window below break-even) — a true re-emit session trace (shared prefix, small diff, continuations reusing recent in-request spans) is still the right test; this synthetic chain is not it.
+- **Prose offset probes** (3×48+96, offsets 2000/4000/6000/8000 tokens into `scale-gate/prose`): 129/147=0.878, 132/144=0.917, 121/153=0.791, 121/149=0.812 — all above break-even at those windows. Earlier 0.46–0.53 narrative acceptance came from deeper/narrative slices (different windowing); locating a consistently sub-0.52 prose slice for disciplined gate-timing proof remains open (needs the original spine-frac/narrative slicing reproduced).
+
+## Outcome-labeled seed extracted (outside repo)
+- `B:/models/scratch/exec_traces_ok_6032.jsonl` — 6,032 `execution_traces` rows with `status=="ok"`, fields `{text,code,trace,stdout,return_value,status}`. Exec-verified base for outcome-gated shorter-CoT experiments (shorten/admit only where execution outcome holds). No decontamination or task-dedup performed.
