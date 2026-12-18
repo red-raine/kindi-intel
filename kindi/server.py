@@ -756,6 +756,12 @@ class Kindi(object):
                 self.eng.spec_begin(False)
             else:                                              # speculative decoding (KINDI_SPEC), min-p included
                 self.eng.spec_begin(temperature <= 0, temperature, top_p, top_k, rng, min_p)
+        # the CPU engine's two-token pass (KINDI_CPU_SPEC), through the cache: greedy requests only, and not one whose
+        # thinking can be closed mid-stream (a thinking budget, or the loop stop that sets one) - that branch feeds
+        # tokens of its own between two emitted ones, and a queued draft would be skipped - and none with
+        # repeat_penalty or a grammar (the pass returns greedy tokens, the loop applies neither to a drafted token)
+        spec = self.runner.spec_begin(temperature <= 0 and not (think and (budget or repeat_stop))
+                                      and not pen and grammar is None)
         dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
         text, gen, finish = forced, [], "length"
         if forced:
@@ -825,7 +831,7 @@ class Kindi(object):
                     self.log("stopped a repeating loop after %d tokens" % len(gen))
                     finish = "length"
                     break
-                nxt = self.runner.step(tok)
+                nxt = self.runner.spec_next(tok) if spec else self.runner.step(tok)
                 if loop and st["think"] and not st["forced"]:
                     budget = len(gen)                         # a loop in the thinking: close it now, then answer
                 if st["think"] and budget and len(gen) >= budget and not st["forced"]:
@@ -846,7 +852,10 @@ class Kindi(object):
                         allowed = np.concatenate([allowed, np.array(EOS, dtype=np.int64)])
                 tok = self._pick(nxt, temperature, top_p, top_k, rng, min_p, recent(), allowed=allowed)
         finally:
-            sp = self.eng.spec_end() if hasattr(self.eng, "spec_end") else None
+            # a stop on the token of an accepted pass leaves that pass's second token in the state: spec_stop undoes
+            # it, so the state is the one a single step would have left
+            sp = self.runner.spec_stop() if spec else \
+                (self.eng.spec_end() if hasattr(self.eng, "spec_end") else None)
             self.busy["active"] = False
             if hasattr(self.runner, "idle"):
                 self.runner.idle()                            # (KINDI_CKPT_VRAM: checkpoint host copies now)

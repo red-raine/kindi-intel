@@ -59,7 +59,7 @@ typedef struct {
   const float *out_norm, *sD, *sV, *sA, *sF, *cos_t, *sin_t;
   /* scratch */
   float *h, *xn, *xp, *y, *qkv, *zv, *cs, *qk, *gout, *outn, *m, *qn, *kr, *vv, *qr, *kro, *sc, *att, *ffg, *ffu,
-        *T, *logits, *gb, *gg;
+        *T, *T2, *logits, *gb, *gg;
   double* red;                           /* per-thread partial sums */
 } Model;
 
@@ -362,6 +362,114 @@ static void rows8_scalar(const Mat* A, float* y, const float* T, int b0, int b1)
     for(int l = 0; l < 8; ++l) y[rb * 8 + l] = acc[l];
   }
 }
+
+/* rows8 for two tokens (the two-token CPU verify pass): one walk over the weight codes serves both tokens; each token
+   keeps its own accumulator chains and its own add order over g and p, so every output is the same bits as two rows8
+   passes. The scalar form is rows8_scalar's arithmetic for two tokens. */
+static void rows8_b2_ref(const Mat* A, float* y0, float* y1, const float* T, const float* U, int b0, int b1){
+  const int G = A->C / 128;
+  const uint32_t* P = (const uint32_t*)A->W;
+  for(int rb = b0; rb < b1; rb += 2){
+    const int two = (rb + 1 < b1);
+    const uint32_t* pw0 = P + ((size_t)rb * G) * 64;
+    const uint32_t* pw1 = pw0 + (two ? (size_t)G * 64 : 0);
+    const float* S0 = A->S + (size_t)rb * G * 8;
+    const float* S1 = two ? S0 + (size_t)G * 8 : S0;
+    float A0[8], B0[8], A1[8], B1[8];
+    for(int l = 0; l < 8; ++l){ A0[l] = 0.0f; B0[l] = 0.0f; A1[l] = 0.0f; B1[l] = 0.0f; }
+    for(int g = 0; g < G; ++g){
+      const uint32_t* q0 = pw0 + (size_t)g * 64;
+      const uint32_t* q1 = pw1 + (size_t)g * 64;
+      const float* pt = T + (size_t)g * 64 * 8;
+      const float* pu = U + (size_t)g * 64 * 8;
+      for(int l = 0; l < 8; ++l){
+        float p0a = 0.0f, p0b = 0.0f, p1a = 0.0f, p1b = 0.0f, r0a = 0.0f, r0b = 0.0f, r1a = 0.0f, r1b = 0.0f;
+        for(int p = 0; p < 64; p += 2){
+          const int c0 = (int)((q0[p] >> (4 * l)) & 15), c1 = (int)((q0[p + 1] >> (4 * l)) & 15);
+          p0a += (c0 == 8) ? 0.0f : pt[8 * p + c0]; p0b += (c1 == 8) ? 0.0f : pt[8 * p + 8 + c1];
+          r0a += (c0 == 8) ? 0.0f : pu[8 * p + c0]; r0b += (c1 == 8) ? 0.0f : pu[8 * p + 8 + c1];
+          if(two){
+            const int e0 = (int)((q1[p] >> (4 * l)) & 15), e1 = (int)((q1[p + 1] >> (4 * l)) & 15);
+            p1a += (e0 == 8) ? 0.0f : pt[8 * p + e0]; p1b += (e1 == 8) ? 0.0f : pt[8 * p + 8 + e1];
+            r1a += (e0 == 8) ? 0.0f : pu[8 * p + e0]; r1b += (e1 == 8) ? 0.0f : pu[8 * p + 8 + e1];
+          }
+        }
+        const float s0 = S0[(size_t)g * 8 + l], s1 = S1[(size_t)g * 8 + l];
+        A0[l] = fmaf(p0a + p0b, s0, A0[l]); B0[l] = fmaf(r0a + r0b, s0, B0[l]);
+        if(two){ A1[l] = fmaf(p1a + p1b, s1, A1[l]); B1[l] = fmaf(r1a + r1b, s1, B1[l]); }
+      }
+    }
+    for(int l = 0; l < 8; ++l){
+      y0[rb * 8 + l] = A0[l]; y1[rb * 8 + l] = B0[l];
+      if(two){ y0[(rb + 1) * 8 + l] = A1[l]; y1[(rb + 1) * 8 + l] = B1[l]; }
+    }
+  }
+}
+#ifdef KC_X86
+/* AVX2/FMA form: the codes are decoded once for both tokens; T and U are the pair tables of token 0 and token 1. */
+static __attribute__((target("avx2,fma"))) void rows8_b2(const Mat* A, float* y0, float* y1, const float* T, const float* U,
+                                                        int b0, int b1){
+  const int G = A->C / 128;
+  const __m256i sh = _mm256_setr_epi32(0, 4, 8, 12, 16, 20, 24, 28);
+  const __m256i f = _mm256_set1_epi32(15);
+  const __m256i eight = _mm256_set1_epi32(8);
+  const uint32_t* P = (const uint32_t*)A->W;
+  for(int rb = b0; rb < b1; rb += 2){
+    const int two = (rb + 1 < b1);
+    const uint32_t* pw0 = P + ((size_t)rb * G) * 64;
+    const uint32_t* pw1 = pw0 + (two ? (size_t)G * 64 : 0);
+    const float* S0 = A->S + (size_t)rb * G * 8;
+    const float* S1 = two ? S0 + (size_t)G * 8 : S0;
+    __m256 A0 = _mm256_setzero_ps(), A1 = A0, B0 = A0, B1 = A0;
+    for(int g = 0; g < G; ++g){
+      const uint32_t* q0 = pw0 + (size_t)g * 64;
+      const uint32_t* q1 = pw1 + (size_t)g * 64;
+      const float* pt = T + (size_t)g * 64 * 8;
+      const float* pu = U + (size_t)g * 64 * 8;
+      __m256 p0a = _mm256_setzero_ps(), p0b = p0a, p1a = p0a, p1b = p0a;
+      __m256 r0a = p0a, r0b = p0a, r1a = p0a, r1b = p0a;
+      for(int p = 0; p < 64; p += 2){
+        const __m256 t0 = _mm256_loadu_ps(pt + 8 * p);
+        const __m256 t1 = _mm256_loadu_ps(pt + 8 * p + 8);
+        const __m256 u0 = _mm256_loadu_ps(pu + 8 * p);
+        const __m256 u1 = _mm256_loadu_ps(pu + 8 * p + 8);
+        const __m256i c0 = _mm256_and_si256(_mm256_srlv_epi32(_mm256_set1_epi32((int)q0[p]), sh), f);
+        const __m256i c1 = _mm256_and_si256(_mm256_srlv_epi32(_mm256_set1_epi32((int)q0[p + 1]), sh), f);
+        const __m256 z0 = _mm256_castsi256_ps(_mm256_cmpeq_epi32(c0, eight));
+        const __m256 z1 = _mm256_castsi256_ps(_mm256_cmpeq_epi32(c1, eight));
+        p0a = _mm256_add_ps(p0a, _mm256_andnot_ps(z0, _mm256_permutevar8x32_ps(t0, c0)));
+        p0b = _mm256_add_ps(p0b, _mm256_andnot_ps(z1, _mm256_permutevar8x32_ps(t1, c1)));
+        r0a = _mm256_add_ps(r0a, _mm256_andnot_ps(z0, _mm256_permutevar8x32_ps(u0, c0)));
+        r0b = _mm256_add_ps(r0b, _mm256_andnot_ps(z1, _mm256_permutevar8x32_ps(u1, c1)));
+        if(two){
+          const __m256i e0 = _mm256_and_si256(_mm256_srlv_epi32(_mm256_set1_epi32((int)q1[p]), sh), f);
+          const __m256i e1 = _mm256_and_si256(_mm256_srlv_epi32(_mm256_set1_epi32((int)q1[p + 1]), sh), f);
+          const __m256 w0 = _mm256_castsi256_ps(_mm256_cmpeq_epi32(e0, eight));
+          const __m256 w1 = _mm256_castsi256_ps(_mm256_cmpeq_epi32(e1, eight));
+          p1a = _mm256_add_ps(p1a, _mm256_andnot_ps(w0, _mm256_permutevar8x32_ps(t0, e0)));
+          p1b = _mm256_add_ps(p1b, _mm256_andnot_ps(w1, _mm256_permutevar8x32_ps(t1, e1)));
+          r1a = _mm256_add_ps(r1a, _mm256_andnot_ps(w0, _mm256_permutevar8x32_ps(u0, e0)));
+          r1b = _mm256_add_ps(r1b, _mm256_andnot_ps(w1, _mm256_permutevar8x32_ps(u1, e1)));
+        }
+      }
+      const __m256 s0 = _mm256_loadu_ps(S0 + (size_t)g * 8);
+      A0 = _mm256_fmadd_ps(_mm256_add_ps(p0a, p0b), s0, A0);
+      B0 = _mm256_fmadd_ps(_mm256_add_ps(r0a, r0b), s0, B0);
+      if(two){
+        const __m256 s1 = _mm256_loadu_ps(S1 + (size_t)g * 8);
+        A1 = _mm256_fmadd_ps(_mm256_add_ps(p1a, p1b), s1, A1);
+        B1 = _mm256_fmadd_ps(_mm256_add_ps(r1a, r1b), s1, B1);
+      }
+    }
+    _mm256_storeu_ps(y0 + rb * 8, A0);
+    _mm256_storeu_ps(y1 + rb * 8, B0);
+    if(two){
+      _mm256_storeu_ps(y0 + (rb + 1) * 8, A1);
+      _mm256_storeu_ps(y1 + (rb + 1) * 8, B1);
+    }
+  }
+}
+#endif
 
 typedef void (*rows8_fn)(const Mat*, float*, const float*, int, int);
 static rows8_fn rows8_impl = rows8_scalar;
@@ -1161,6 +1269,40 @@ static void gemv(Model* m, int n, const Mat* const* A, float* const* y, const fl
 }
 static void gemv1(Model* m, const Mat* A, float* y, const float* x){ const Mat* a[1] = {A}; float* yy[1] = {y}; gemv(m, 1, a, yy, x); }
 
+/* n matrices over one weight stream for two tokens: the inputs are pair-tabled into m->T and m->T2, then gemv2 splits
+   the concatenated rows in 8-row blocks; ends in a barrier. Each token gets the same bits as gemv on its own. */
+static void gemv2(Model* m, int n, const Mat* const* A, float* const* yA, float* const* yB, const float* xA,
+                  const float* xB){
+  const int prev = t_cur; TS(2);
+  int a, b;
+  span(A[0]->C / 2, &a, &b);
+  pair_tables(xA, m->T, a, b);
+  pair_tables(xB, m->T2, a, b);
+  #pragma omp barrier
+  long long Ut = 0;
+  for(int i = 0; i < n; ++i) Ut += A[i]->R / 8;
+  int a0, a1;
+  wspan(Ut, &a0, &a1);
+  int base = 0;
+  for(int i = 0; i < n; ++i){
+    const int U = A[i]->R / 8;
+    const int u0 = a0 > base ? a0 - base : 0, u1 = (a1 - base) < U ? (a1 - base) : U;
+    base += U;
+    if(u1 > u0){
+#ifdef KC_X86
+      if(rows8_impl == rows8_avx2 || rows8_impl == rows8_avx512)
+        rows8_b2(A[i], yA[i], yB[i], m->T, m->T2, u0, u1);
+      else
+        rows8_b2_ref(A[i], yA[i], yB[i], m->T, m->T2, u0, u1);
+#else
+      rows8_b2_ref(A[i], yA[i], yB[i], m->T, m->T2, u0, u1);
+#endif
+    }
+  }
+  #pragma omp barrier
+  TS(prev);
+}
+
 /* ------------------------------------------------------------------------------------------- norms */
 /* residual add (if add) + RMS norm + fold of m->h into xn / xp; all threads; ends in a barrier */
 static void rmsfold(Model* m, const float* w, int add){
@@ -1324,13 +1466,8 @@ static inline void gate_dots(const float* bw, const float* aw, const float* x, i
    normed input in xn; the mixer skips its input norm and projections and leaves its folded output in xp for the
    batched output projection. */
 static int kc_bmode;
-static void gdn(Model* m, Layer* L, int add){
-  TS(3);
+static void gdn_mid(Model* m, Layer* L){
   const int D = m->D, NV = m->NV, NK = m->NK, HK = m->HK, CC = m->CONV_CH;
-  if(!kc_bmode){
-    rmsfold(m, L->attn_norm, add);
-    { const Mat* a[2] = {&L->qkv, &L->gate}; float* yy[2] = {m->qkv, m->zv}; gemv(m, 2, a, yy, m->xp); }
-  }
   /* gates (per v head) and the causal conv (per channel) */
   #pragma omp for schedule(static) nowait
   for(int h = 0; h < NV; ++h){
@@ -1377,6 +1514,14 @@ static void gdn(Model* m, Layer* L, int add){
     m->m[e] = silu(m->zv[src]) * m->outn[src];
   }
   fold(m, m->m, m->sV, m->xp, NV * HK);
+}
+static void gdn(Model* m, Layer* L, int add){
+  TS(3);
+  if(!kc_bmode){
+    rmsfold(m, L->attn_norm, add);
+    { const Mat* a[2] = {&L->qkv, &L->gate}; float* yy[2] = {m->qkv, m->zv}; gemv(m, 2, a, yy, m->xp); }
+  }
+  gdn_mid(m, L);
   if(!kc_bmode) gemv1(m, &L->ssm_out, m->y, m->xp);
 }
 
@@ -1408,13 +1553,8 @@ static void attn_pre(Model* m, Layer* L, int pos){
 #if defined(__aarch64__)
 static float* kc_part; static size_t kc_part_n;     /* per-thread partial attention outputs (AArch64 V pass) */
 #endif
-static void attn(Model* m, Layer* L, int pos, int add){
-  TS(4);
+static void attn_core(Model* m, Layer* L, int pos){
   const int NH = m->NH, NKV = m->NHKV, HD = m->HD, rh = m->rope_half, G = NH / NKV, n = pos + 1;
-  if(!kc_bmode){
-    rmsfold(m, L->attn_norm, add);
-    { const Mat* a[3] = {&L->q, &L->k, &L->v}; float* yy[3] = {m->qn, m->kr, m->vv}; gemv(m, 3, a, yy, m->xp); }
-  }
   attn_pre(m, L, pos);
   /* scores sc[head][t] */
 #ifdef KC_NEON
@@ -1519,7 +1659,6 @@ static void attn(Model* m, Layer* L, int pos, int add){
       m->att[i] = v * sigm(m->qn[(size_t)hh * 2 * HD + HD + j]);
     }
     fold(m, m->att, m->sA, m->xp, NH * HD);
-    if(!kc_bmode) gemv1(m, &L->o, m->y, m->xp);
     return;
   }
 #endif
@@ -1537,6 +1676,14 @@ static void attn(Model* m, Layer* L, int pos, int add){
     for(int j = 0; j < 32; ++j) m->att[(size_t)hh * HD + d0 + j] = acc[j] * sigm(m->qn[(size_t)hh * 2 * HD + HD + d0 + j]);
   }
   fold(m, m->att, m->sA, m->xp, NH * HD);
+}
+static void attn(Model* m, Layer* L, int pos, int add){
+  TS(4);
+  if(!kc_bmode){
+    rmsfold(m, L->attn_norm, add);
+    { const Mat* a[3] = {&L->q, &L->k, &L->v}; float* yy[3] = {m->qn, m->kr, m->vv}; gemv(m, 3, a, yy, m->xp); }
+  }
+  attn_core(m, L, pos);
   if(!kc_bmode) gemv1(m, &L->o, m->y, m->xp);
 }
 
@@ -2298,6 +2445,116 @@ KC_API int kc_step(Model* m, int tok, int pos, int head){
   }
   kc_times[t_cur] += omp_get_wtime() - t_last;
   return best;
+}
+
+/* Two tokens at pos and pos+1 in one pass (the KINDI_CPU_SPEC verify step). Every product is one weight stream for both
+   tokens (gemv2 / rows8_b2); the per-token parts run in token order on the shared state, so token 1's recurrence and
+   attention see what token 0 produced. b is a second Model over the same weights and the same Layer state with its own
+   scratch. The result is bit-identical to kc_step(m, t0, pos) followed by kc_step(m, t1, pos + 1). out[0..1] get the
+   greedy tokens when head != 0 (b's logits are in b->logits). snap (or NULL) receives the GDN state after token 0. */
+KC_API int kc_step2(Model* m, Model* b, int t0, int t1, int pos, int head, int* out, float* snap){
+  t_last = omp_get_wtime(); t_cur = 0;
+  #pragma omp parallel
+  {
+    embed(m, t0);
+    embed(b, t1);
+    for(int il = 0; il < m->NL; ++il){
+      Layer* L = m->L + il;
+      const int add = il > 0;
+      if(L->is_attn){
+        rmsfold(m, L->attn_norm, add);
+        rmsfold(b, L->attn_norm, add);
+        {
+          const Mat* a[3] = {&L->q, &L->k, &L->v};
+          float* ya[3] = {m->qn, m->kr, m->vv}; float* yb[3] = {b->qn, b->kr, b->vv};
+          gemv2(m, 3, a, ya, yb, m->xp, b->xp);
+        }
+        attn_core(m, L, pos);
+        attn_core(b, L, pos + 1);
+      } else {
+        rmsfold(m, L->attn_norm, add);
+        rmsfold(b, L->attn_norm, add);
+        {
+          const Mat* a[2] = {&L->qkv, &L->gate};
+          float* ya[2] = {m->qkv, m->zv}; float* yb[2] = {b->qkv, b->zv};
+          gemv2(m, 2, a, ya, yb, m->xp, b->xp);
+        }
+        gdn_mid(m, L);
+        if(snap){
+          /* the state after token 0, so a rejected draft rolls back without replaying token 0; one thread only, and
+             the region's implicit barrier keeps token 1 out of L->M and L->conv until the copy is made */
+          #pragma omp single
+          {
+            const size_t sz = (size_t)m->NV * m->HK * m->HK, cz = (size_t)3 * m->CONV_CH;
+            float* o = snap + (size_t)il * (sz + cz);
+            memcpy(o, L->M, sz * sizeof(float));
+            memcpy(o + sz, L->conv, cz * sizeof(float));
+          }
+        }
+        gdn_mid(b, L);
+      }
+      {
+        const Mat* a[1] = {L->is_attn ? &L->o : &L->ssm_out};
+        float* ya[1] = {m->y}; float* yb[1] = {b->y};
+        gemv2(m, 1, a, ya, yb, m->xp, b->xp);
+      }
+      rmsfold(m, L->post_norm, 1);
+      rmsfold(b, L->post_norm, 1);
+      {
+        const Mat* a[2] = {&L->ffg, &L->ffu};
+        float* ya[2] = {m->ffg, m->ffu}; float* yb[2] = {b->ffg, b->ffu};
+        gemv2(m, 2, a, ya, yb, m->xp, b->xp);
+      }
+      ffn_b(m);
+      ffn_b(b);
+      {
+        const Mat* a[1] = {&L->ffd};
+        float* ya[1] = {m->y}; float* yb[1] = {b->y};
+        gemv2(m, 1, a, ya, yb, m->xp, b->xp);
+      }
+    }
+    if(head){
+      TS(6);
+      rmsfold(m, m->out_norm, 1);
+      rmsfold(b, b->out_norm, 1);
+      {
+        const Mat* a[1] = {&m->head};
+        float* ya[1] = {m->logits}; float* yb[1] = {b->logits};
+        gemv2(m, 1, a, ya, yb, m->xp, b->xp);
+      }
+      #pragma omp single
+      {
+        const int R = m->head.R;
+        int i0 = 0, i1 = 0;
+        float v0 = m->logits[0], v1 = b->logits[0];
+        for(int i = 1; i < R; ++i){
+          if(m->logits[i] > v0){ v0 = m->logits[i]; i0 = i; }
+          if(b->logits[i] > v1){ v1 = b->logits[i]; i1 = i; }
+        }
+        if(out){ out[0] = i0; out[1] = i1; }
+      }
+    } else {
+      #pragma omp single
+      {
+        for(int e = 0; e < m->D; ++e){ m->h[e] += m->y[e]; b->h[e] += b->y[e]; }
+      }
+    }
+  }
+  kc_times[t_cur] += omp_get_wtime() - t_last;
+  return 0;
+}
+
+/* put the recurrent state back to what kc_step2 snapshotted (the state after its first token) */
+KC_API void kc_state_load(Model* m, const float* snap){
+  if(!snap) return;
+  for(int il = 0; il < m->NL; ++il){
+    Layer* L = m->L + il;
+    if(L->is_attn) continue;
+    const size_t sz = (size_t)m->NV * m->HK * m->HK, cz = (size_t)3 * m->CONV_CH;
+    const float* o = snap + (size_t)il * (sz + cz);
+    memcpy(L->M, o, sz * sizeof(float));
+    memcpy(L->conv, o + sz, cz * sizeof(float));
+  }
 }
 
 /* Per-layer entry point for a CPU/GPU layer split (tandem).  kc_embed() puts the token vector in

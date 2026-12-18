@@ -89,7 +89,7 @@ class Layer(ctypes.Structure):
 
 
 _SCR = ["h", "xn", "xp", "y", "qkv", "zv", "cs", "qk", "gout", "outn", "m", "qn", "kr", "vv", "qr", "kro", "sc",
-        "att", "ffg", "ffu", "T", "logits", "gb", "gg"]
+        "att", "ffg", "ffu", "T", "T2", "logits", "gb", "gg"]
 
 
 class Model(ctypes.Structure):
@@ -269,6 +269,10 @@ def _lib():
     lib.kindi_kernel = lib.kc_kernel_name().decode("ascii")    # avx2 | sse41 | scalar, picked at run time
     lib.kc_step.argtypes = [ctypes.POINTER(Model), ctypes.c_int, ctypes.c_int, ctypes.c_int]
     lib.kc_step.restype = ctypes.c_int
+    lib.kc_step2.argtypes = [ctypes.POINTER(Model), ctypes.POINTER(Model), ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                             ctypes.c_int, ctypes.POINTER(ctypes.c_int), PF]
+    lib.kc_step2.restype = ctypes.c_int
+    lib.kc_state_load.argtypes = [ctypes.POINTER(Model), PF]
     lib.kc_prefill_b.argtypes = [ctypes.POINTER(Model), ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.c_int]
     lib.kc_prefill_b.restype = ctypes.c_int
     lib.kc_embed.argtypes = [ctypes.POINTER(Model), ctypes.c_int]
@@ -846,7 +850,8 @@ class Engine(object):
         sizes = {"h": D, "xn": D, "xp": W, "y": D, "qkv": CC, "zv": NV * HK, "cs": CC, "qk": 2 * NK * HK,
                  "gout": NV * HK, "outn": NV * HK, "m": W, "qn": NH * 2 * HD, "kr": NHKV * HD, "vv": NHKV * HD,
                  "qr": NH * HD, "kro": NHKV * HD, "sc": NH * self.ctx, "att": NH * HD, "ffg": NFF, "ffu": NFF,
-                 "T": W // 2 * 8, "logits": max(VOCAB, mats[self.head_name].R if self.need_head and self.head_name in mats else VOCAB),
+                 "T": W // 2 * 8, "T2": W // 2 * 8,
+                 "logits": max(VOCAB, mats[self.head_name].R if self.need_head and self.head_name in mats else VOCAB),
                  "gb": NV, "gg": NV}
         for k in _SCR:
             a = z(sizes[k])
@@ -854,6 +859,19 @@ class Engine(object):
             if k == "logits":
                 self.logits = a
         m.red = _p(z(256, np.float64), ctypes.POINTER(ctypes.c_double))
+        # the second Model and the state snapshot for kc_step2 (the KINDI_CPU_SPEC two-token pass): same weights,
+        # Layer state and shared tables, its own scratch (and its own T2 pair table)
+        m2 = self.m2 = Model()
+        for k in ("D", "NL", "NFF", "NH", "NHKV", "HD", "NK", "HK", "NV", "CONV_CH", "HB", "rope_half", "ctx", "vocab"):
+            setattr(m2, k, getattr(m, k))
+        m2.L = m.L
+        m2.emb, m2.head = m.emb, m.head
+        m2.out_norm, m2.sD, m2.sV, m2.sA, m2.sF, m2.cos_t, m2.sin_t = (
+            m.out_norm, m.sD, m.sV, m.sA, m.sF, m.cos_t, m.sin_t)
+        for k in _SCR:
+            setattr(m2, k, _p(z(sizes[k])))
+        m2.red = _p(z(256, np.float64), ctypes.POINTER(ctypes.c_double))
+        self.snap = z(NL * (NV * HK * HK + 3 * CC))
         if self.head_rows is None:
             self.ylog, self.ylog_n, self.ylog_map = self.logits, VOCAB, None
         else:
@@ -1010,6 +1028,21 @@ class Engine(object):
         best = int(self.lib.kc_step(ctypes.byref(self.m), int(tok), int(pos), 1))
         return best + self.head_off if self.head_rows is not None else best
 
+    def step2(self, tok0, tok1, pos):
+        """two tokens at pos and pos + 1 in one weight pass (kc_step2): the greedy token after each"""
+        if pos < 0 or pos + 1 >= self.ctx:
+            raise OverflowError("position %d is past the context (%d)" % (pos + 1, self.ctx))
+        out = (ctypes.c_int * 2)()
+        self.lib.kc_step2(ctypes.byref(self.m), ctypes.byref(self.m2), int(tok0), int(tok1), int(pos), 1,
+                          ctypes.cast(out, ctypes.POINTER(ctypes.c_int)), self.snap.ctypes.data_as(PF))
+        if self.head_rows is not None:
+            return int(out[0]) + self.head_off, int(out[1]) + self.head_off
+        return int(out[0]), int(out[1])
+
+    def rollback(self):
+        """put the recurrent state back to the state after step2's first token (its draft was rejected)"""
+        self.lib.kc_state_load(ctypes.byref(self.m), self.snap.ctypes.data_as(PF))
+
     def step_layers(self, tok, pos):
         """The per-layer equivalent of step(): embed, every block, then the exact head."""
         self.feed_layers(tok, pos)
@@ -1035,3 +1068,61 @@ class Engine(object):
             out.append(self.step(out[-1], pos))
             pos += 1
         return out
+
+
+class Ngram(object):
+    """prompt lookup: the tokens that followed the latest earlier occurrence of the longest matching suffix"""
+
+    def __init__(self, nmax=4, nmin=1):
+        self.nmax, self.nmin, self.idx, self.h = nmax, nmin, {}, []
+
+    def push(self, t):
+        h = self.h
+        h.append(t)
+        L = len(h)
+        for n in range(self.nmin, self.nmax + 1):
+            if L - 1 - n >= 0:
+                self.idx[tuple(h[L - 1 - n:L - 1])] = L - 1
+
+    def propose(self, k):
+        h = self.h
+        for n in range(min(self.nmax, len(h)), self.nmin - 1, -1):
+            pat = tuple(h[-n:])
+            j = self.idx.get(pat)
+            if j is not None and j < len(h) and tuple(h[j - n:j]) == pat:
+                return list(h[j:j + k])
+        return []
+
+
+def generate_spec(eng, ids, n, k=1, stats=None):
+    """greedy generation with n-gram speculative verify (T = 2, one draft): the same tokens as generate(ids, n)"""
+    st = stats if stats is not None else {}
+    st.update(passes=0, drafted=0, accepted=0, rejected=0)
+    eng.reset()
+    for i, t in enumerate(ids[:-1]):
+        eng.feed(t, i)
+    pos, last, out = len(ids) - 1, ids[-1], []
+    dr = Ngram()
+    for t in ids:
+        dr.push(t)
+    while len(out) < n:
+        d = dr.propose(1) if (n - len(out) > 1 and pos + 1 < eng.ctx) else []
+        if not d:
+            a = [eng.step(last, pos)]
+        else:
+            A = eng.step2(last, d[0], pos)
+            if A[0] == d[0]:
+                a = [A[0], A[1]]
+                st["accepted"] += 1
+            else:
+                eng.rollback()          # back to the state after `last`
+                a = [A[0]]
+                st["rejected"] += 1
+            st["drafted"] += 1
+        st["passes"] += 1
+        for t in a:
+            dr.push(t)
+        out += a
+        pos += len(a)
+        last = a[-1]
+    return out[:n]

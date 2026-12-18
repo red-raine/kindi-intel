@@ -234,6 +234,11 @@ def _server_up(cfg):
         return None
 
 
+def cmd_spec_check(cfg, a):
+    from .speccheck import run
+    return run(cfg, log=log, pack=getattr(a, "spec_pack", None) or getattr(a, "pack", None), tokens=a.tokens)
+
+
 def cmd_bench(cfg, a):
     up = _server_up(cfg)
     if up:
@@ -493,6 +498,9 @@ def main(argv=None):
     s.add_argument("--clusters", type=int, default=1024)
     s.add_argument("--iters", type=int, default=12)
     sub.add_parser("verify", help="check against llama.cpp's reference output")
+    s = sub.add_parser("spec-check", help="check the CPU serving loop's two-token pass and its stop path")
+    s.add_argument("--tokens", type=int, default=8, help="greedy tokens to run (default 8)")
+    s.add_argument("--pack", dest="spec_pack", help="check this pack instead of the synthetic fixture")
     s = sub.add_parser("bench", help="measure speed")
     s.add_argument("--sample-vram", action="store_true", help="log each card's VRAM peak during the run (nvidia-smi)")
     s.add_argument("--vram-sample-s", type=float, metavar="SECONDS", help="the sampling interval (default 0.5)")
@@ -592,6 +600,7 @@ def main(argv=None):
         ov["lora"] = ",".join(ov["lora"])
     cfg = C.load(a.config, ov)
     return {"convert": cmd_convert, "fast-head": cmd_fast_head, "verify": cmd_verify, "bench": cmd_bench,
+            "spec-check": cmd_spec_check,
             "io": cmd_io, "sessions": cmd_sessions, "caps": cmd_caps, "serve": cmd_serve, "chat": cmd_chat,
             "head": cmd_head, "info": cmd_info, "intel-info": cmd_intel_info, "models": cmd_models,
             "use": cmd_use, "cards": cmd_cards, "plan": cmd_plan, "route": cmd_route,
