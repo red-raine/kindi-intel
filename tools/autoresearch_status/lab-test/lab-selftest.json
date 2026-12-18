@@ -1,0 +1,27 @@
+{
+  "run_id": "selftest",
+  "start_ts": "2026-11-12T15:38:23",
+  "stop_ts": "2026-11-12T15:38:23",
+  "elapsed_s": 0.051,
+  "device": "cpu",
+  "pack": null,
+  "flags": {},
+  "params": {},
+  "resume_from": null,
+  "verdict": "passed",
+  "note": "sidecar contract smoke",
+  "artifact": "C:\\Users\\myste\\.freebuff\\worktrees\\5b5aa0d9\\cfd4443d-708c-45e0-965b-28754197a1f8\\tools\\autoresearch_status\\lab-test\\lab-selftest.json",
+  "run": {
+    "verdict": "passed",
+    "note": "sidecar contract smoke",
+    "metric": {
+      "items": 1,
+      "rate": 1.0,
+      "delta": 0.0,
+      "ci_lo": 0.0,
+      "ci_hi": 0.0
+    },
+    "status": "gated",
+    "constraint_guard": "large artifacts must be in scratch_dir"
+  }
+}

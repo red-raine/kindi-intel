@@ -1,0 +1,17 @@
+{
+  "run_id": "workspace-restored",
+  "status": "gated",
+  "ts": "2026-11-12T21:35:16.471214+00:00",
+  "artifact": null,
+  "dataset": null,
+  "decision": null,
+  "note": "downstream MiniMinion / science-lab sidecar now has importable gate tooling in this worktree; local smoke + selftest pass; canonical source tree = /e/viber_coding/freebuff/kindi-fork ; wayward DAG spec in WAYWARD-DAG-MINIMINION-EXPERIMENTS.md",
+  "owner": null,
+  "version": null,
+  "extra": {
+    "artifact_shape": "one_json_per_run",
+    "modules": "autoresearch_eval,prepost,minion_lab",
+    "research_layout": "research/lossless-conversion+research/posttrainbench",
+    "scripts_layout": "scripts:SCH+scripts:PY"
+  }
+}

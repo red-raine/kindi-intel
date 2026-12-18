@@ -1,0 +1,14 @@
+{
+  "run_id": "dag-smoke",
+  "status": "gated",
+  "ts": "2026-11-12T21:29:34.475190+00:00",
+  "artifact": null,
+  "dataset": null,
+  "decision": null,
+  "note": "sidecar contract smoke",
+  "owner": null,
+  "version": null,
+  "extra": {
+    "artifact_shape": "one_json_per_run"
+  }
+}
