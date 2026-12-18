@@ -39,7 +39,7 @@ paired walk with an interval (or a measured byte/token count), never by a sign o
       `tools/funcscreen`, 40 fixed items).
 - [ ] **P1** saliency / non-uniform pruning: measured, keep uniform mass (rule stands).
 
-## C. Training / conversion pipeline (research/PLAN-CONTINUATION-2026-11-12.md §8)
+## C. Training / conversion pipeline (plan: `research/PIPELINE-PLAN.md`; background: `research/PLAN-CONTINUATION-2026-11-12.md` §8)
 
 - [ ] Freeze one faithful, gated dense ternary baseline (bonsai-2b): paired NLL + funcscreen re-run
       with fresh intervals, single status table.
