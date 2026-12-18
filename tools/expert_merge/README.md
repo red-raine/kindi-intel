@@ -5,7 +5,7 @@ The compiler specification merges expert families by permutation-aligning each m
 diagonal Fisher. This package answers two questions about that stage: with a synthetic family whose answer is known,
 does the arithmetic work; and with a real pack, are the experts it would merge actually one function relabelled.
 
-The measurement and its numbers are in [docs/EXPERT-MERGE.md](../../docs/EXPERT-MERGE.md). This file is the tool.
+The measurement and its numbers are in [research/EXPERT-MERGE.md](../../research/EXPERT-MERGE.md). This file is the tool.
 
 ```
 python -m tools.expert_merge.merge        # the merge against synthetic families + the shape check
@@ -102,7 +102,7 @@ the expert bytes *of that control* (8.16 GB against 16.32 GB; against the source
 merge cost is +1.40 and not +1.36 - and the matched-fraction arm is also half the expert arithmetic a token. The router
 grouping is real - the same pairs co-fire 10.8x more often than independence (median
 10.75, mean 12.75 over the 144 pairs) - and averaging them is still ruinous, which is what
-[docs/EXPERT-MERGE.md](../../docs/EXPERT-MERGE.md) measures from the weight side: a co-activated pair is not a
+[research/EXPERT-MERGE.md](../../research/EXPERT-MERGE.md) measures from the weight side: a co-activated pair is not a
 relabelled function, so there is nothing for a merge to preserve. The 0.85 gate is load-bearing, not conservative.
 
 **The cost is the average, not the router.** `--keep-router` (or `--router-from SRC` onto a pack already merged) writes
@@ -141,7 +141,7 @@ bytes. At 96 it went to 3.6906, interval -0.0023..+0.0356 - inside the tolerance
 The corpus is that wide because `forward_docs` batches it: the dequantiser is paid once a layer for the corpus instead
 of once a layer a document, which is 3.6x on three documents and grows with the corpus. A document at a time it is
 17 minutes whatever its token count, which is why the first gate was 94 tokens and read the wrong way.
-[docs/EXPERT-PRUNE.md](../../docs/EXPERT-PRUNE.md) has the numbers, the cost model and what they do not establish.
+[research/EXPERT-PRUNE.md](../../research/EXPERT-PRUNE.md) has the numbers, the cost model and what they do not establish.
 
 **Mass is the wrong currency for a hazard, so `--protect` is a guard rather than a weight.** `superex` finds four
 experts writing 210-2,152x their own layer's median output on 0.28-1.4% of its routing mass - the lowest at mass rank 92
@@ -203,5 +203,5 @@ returns the mean aligned cosine so a caller can gate on it - which is what the p
 
 The merge is checkable without a donor checkpoint only in the cases above. Whether a *real* family - two checkpoints
 fine-tuned from one base, a teacher and a student mid-distillation - is closer to the permuted case than to the
-unrelated one is not something this package can answer from one pack, and [docs/EXPERT-MERGE.md](../../docs/EXPERT-MERGE.md)
+unrelated one is not something this package can answer from one pack, and [research/EXPERT-MERGE.md](../../research/EXPERT-MERGE.md)
 records that limit beside the numbers.

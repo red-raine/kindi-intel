@@ -3,7 +3,7 @@
 The proposal: distil an early head that predicts layer L+1's experts from layer L's hidden state, and over-fetch K+1
 candidates so recall rises from ~82% to >96%, "completely hiding cold NVMe load latency".
 
-At batch 1 the premise is already known to fail (docs/TERNARY-LUT-AND-PAGING-2026.md): one 14.7 MB expert read costs
+At batch 1 the premise is already known to fail (research/TERNARY-LUT-AND-PAGING-2026.md): one 14.7 MB expert read costs
 ~9.5 ms against 1.8 ms of GEMV, so the link is saturated and prefetch has no idle time to fill. This script puts a
 number on the proposal anyway, because whether it helps is a question about *bytes* and *batch*, not about recall, and
 the crossover is worth knowing.

@@ -23,7 +23,7 @@ linkage with a size cap `ceil(experts / groups)`. A per-layer partition would be
 would make "the merge" 48 separate experiments; a single partition is what a deployable pack can be.
 
 **The average is weighted by routing mass, not by a Fisher.** `merge.py` implements the specification's
-Fisher-weighted, permutation-aligned fusion, and `docs/EXPERT-MERGE.md` records that its own alignment gate rejects
+Fisher-weighted, permutation-aligned fusion, and `research/EXPERT-MERGE.md` records that its own alignment gate rejects
 every real pair (mean aligned cosine 0.081 against a 0.85 gate): the hidden units of two co-activated experts are not
 one function relabelled, so permuting them to an anchor aligns noise. The arithmetic here is therefore the plain
 weighted mean - the case the specification falls back to - with the weight being how much of the layer's routing
@@ -268,7 +268,7 @@ def write_pack(src, dst, gids, mass, expert_type=None, used=None, keep_router=Fa
     makes a pack that is a normal MoE of `n_groups` experts - and changes routing as well as arithmetic. With it, the
     router is the source's own (128 rows, same bytes, same quantisation), the stacks stay merged, and the pack records
     the group map so a reader can route over 128 rows and pool the result onto 64 stacks. The difference between the
-    two packs is then the router and nothing else, which is what `docs/EXPERT-MERGE.md` needed to attribute the merge
+    two packs is then the router and nothing else, which is what `research/EXPERT-MERGE.md` needed to attribute the merge
     cost instead of quoting one number for two changes.
     """
     from gguf import GGUFWriter

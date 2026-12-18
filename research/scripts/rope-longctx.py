@@ -6,9 +6,9 @@ it already measured. `tools.nll` keeps its trace in memory and writes the file a
 per scored token and flushes, and prints a progress line every `--progress` positions so the rate is visible while it
 runs. The two files it writes are then joined by `join` below, which is the measurement.
 
-    python -u scripts/rope-longctx.py walk --pack PACK --out plain.jsonl --ctx 9216 --prefill 7680
-    python -u scripts/rope-longctx.py walk --pack PACK --out yarn.jsonl  --ctx 9216 --prefill 7680
-    python scripts/rope-longctx.py join --a plain.jsonl --b yarn.jsonl --bands 7680,8192,9216 --json out.json
+    python -u research/scripts/rope-longctx.py walk --pack PACK --out plain.jsonl --ctx 9216 --prefill 7680
+    python -u research/scripts/rope-longctx.py walk --pack PACK --out yarn.jsonl  --ctx 9216 --prefill 7680
+    python research/scripts/rope-longctx.py join --a plain.jsonl --b yarn.jsonl --bands 7680,8192,9216 --json out.json
 
 `--offset` starts the window later in the corpus and numbers its positions from there, which is the cheap way to
 measure *at* a deep position: 512 tokens fed at 11.7k and 512 scored at 12.3k costs a thousand forward passes, where
@@ -16,7 +16,7 @@ a genuine 12.3k-token context costs twelve thousand. The difference it measures 
 trained window with a ~0.5k history rather than the full 12k; that is a narrower claim than a real 12k context, and
 the numbers are only quoted that way - and it ranks factors differently from the full-context walk, because with a few
 hundred tokens of history compressing the apparent distances between them helps for reasons that are not extrapolation
-(see CPU-PERF-2026.md).
+(see research/CPU-PERF-2026.md).
 
 `--rope-factor F --rope-window N` rebuilds the kernel's table with a factor the manifest does not name (`F = 1` is the
 plain table), which is how "what if the file had asked for 1.25x instead of 4x" is measured without a pack per factor.

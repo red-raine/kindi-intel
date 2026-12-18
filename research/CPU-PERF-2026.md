@@ -297,7 +297,7 @@ and it is not ILP.
 **Now wired up, and measured end to end.** Items #4 and #5 turned out to be one change: the kernel needs two tokens,
 and only speculative verification produces them. That is implemented - `kc_step2` in `kindi/kcpu.c` runs two tokens
 through the whole forward pass on one weight stream, and `kindi.cpu.generate_spec` drives it from an n-gram
-drafter. The details and the tables are in [BENCHMARKS.md](BENCHMARKS.md#two-token-speculative-decode-on-the-cpu-i9-9980hk-8-threads);
+drafter. The details and the tables are in [BENCHMARKS.md](../docs/BENCHMARKS.md#two-token-speculative-decode-on-the-cpu-i9-9980hk-8-threads);
 the short version:
 
 - **Bit-exact.** The pass matches two sequential `kc_step` calls to `0.000e+00` on the logits and leaves `M`, conv, K
@@ -1067,7 +1067,7 @@ carried the key, so its block was rebuilt from its own GGUF (`kindi.convert.rope
 **Protocol.** A walk is one tokenisation and one window, scored one forward pass a token, so the comparison has to be
 paired: the same tokens at the same positions through the two tables, subtracted token by token, with a moving-block
 bootstrap (32-token blocks, 2,000 resamples, fixed seed) for the interval - positions inside a window share
-activations, so a token-level interval here would be far too narrow to be a gate. `scripts/rope-longctx.py` does the
+activations, so a token-level interval here would be far too narrow to be a gate. `research/scripts/rope-longctx.py` does the
 walk and the join, writes each scored token as it lands, and its 112-token window reproduces `tools/nll`'s own NLL to
 the last digit (3.1648 both ways), which is the check that the two paths compute the same quantity.
 
@@ -1111,7 +1111,7 @@ section below measures the range: both ends beat plain RoPE and both beat the fi
 **Does the factor matter, and should it match the depth?** The obvious follow-up - and the thing
 [LongRoPE](https://arxiv.org/abs/2402.13753) does properly, with per-dimension factors found by search and a re-fit at
 8k so the original window still works - is whether the factor should match the depth being served.
-`scripts/rope-longctx.py --rope-factor F --rope-window 8192` rebuilds the kernel's table with a factor the manifest
+`research/scripts/rope-longctx.py --rope-factor F --rope-window 8192` rebuilds the kernel's table with a factor the manifest
 does not name (and reads it back), so one pack answers that.
 
 **Yes: 1.25 and 2 both beat plain, and the file's own 4 does not.** Same corpus, same 2,560-token walk, only the table
@@ -1160,7 +1160,7 @@ model at 8k precisely because a fixed factor, whatever it is, perturbs the windo
 not walked, because its cost law on this host puts one 16k arm at hours. The deep point carries a 256-token history, so
 its *levels* are not comparable with the 8-10k walk's - only the plain/yarn difference within it is. A genuine 16k
 context is 2.6 hours an arm at the measured `0.024 + 6.7e-5 x position` seconds a token, and was not run. The
-intervals are bootstrap intervals over one corpus's positions, not over corpora.**Harness.** `python -u scripts/rope-longctx.py walk --pack PACK --out W.jsonl [--ctx N --prefill P --offset O]
+intervals are bootstrap intervals over one corpus's positions, not over corpora.**Harness.** `python -u research/scripts/rope-longctx.py walk --pack PACK --out W.jsonl [--ctx N --prefill P --offset O]
 [--rope-factor F --rope-window N]` for an arm, `... join --a plain.jsonl --b yarn.jsonl --bands a,b,c` for the table.
 The walker's factor is for the values no pack was built at (1.25); a factor a pack should keep is `kindi convert
 --rope-factor F`, which is the same block the walker overwrites.

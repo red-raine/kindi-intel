@@ -5,7 +5,7 @@ summary. Confidence tags: **[measured]** primary measurement (paper/PR/benchmark
 more independent measurements agree, **[claim]** vendor or author assertion, **[null]** a measurement that found no
 effect — those matter as much as the wins.
 
-Grouped by the question it answers. `masterplan.md` §2 says which of these changed the plan.
+Grouped by the question it answers. `research/masterplan.md` §2 says which of these changed the plan.
 
 ---
 
@@ -196,7 +196,7 @@ These are the cross-checks that make the appendix useful rather than decorative.
 - **Router re-fit: partially contradicted.** The literature expects the router to be a recoverable lever; our kept-router
   arm found the *pooled* router already better than the source's by 0.128 nats (CI −0.014..+0.170). Both can be true:
   their router is re-fitted, ours is copied, and a copy is not a re-fit. `P4` settles it on CPU in minutes.
-- **The `+0.021`-nats ternary refit split** has no external counterpart, which is why `docs/TERNARY-OPTIMIZATION-MATRIX.md`
+- **The `+0.021`-nats ternary refit split** has no external counterpart, which is why `research/TERNARY-OPTIMIZATION-MATRIX.md`
   reports it with its own control arms rather than comparing to a paper.
 - **IMATRIX / calibration-domain effect: not yet tested here.** "Domain calibration beats generic by more than PPL
   shows" is the single most transferable warning for `kindi convert`, and our gate has no functional half yet (`P2`).

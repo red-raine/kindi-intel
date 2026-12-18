@@ -493,7 +493,7 @@ before the merge, so 64 into 12 breaks even at B=8 just as 12-of-128 does; the p
 batch: 12-of-128 (9.4%) is a coarser merge than 12-of-64 (18.75%) and so collides slots more, which means 5.24 distinct
 matrices at B=1 is the favourable end, not the likely one - the 24-cluster run matching the ratio gives 6.46 and
 break-even B=16. What is *not* measured here at all is quality: whether the experts the router groups together are one
-function is `docs/EXPERT-MERGE.md`'s question, and it has to be paid before any of this table can be spent.
+function is `research/EXPERT-MERGE.md`'s question, and it has to be paid before any of this table can be spent.
 
 ### B=8, run as a pipeline instead of predicted
 
@@ -701,7 +701,7 @@ disk traffic; the fault count is the honest instrument for the mapped path).
 | decode speed (prefill included in each call) | 10.28–10.50 tok/s |
 | disk read operations / bytes in decode | **+0 / +0** in all three runs |
 | page faults in decode | **+0–1 per 40-token run** |
-| bytes streamed per token from RAM | 528.8 MB (every weight, every token — the GEMV stream in `docs/CPU-PERF-2026.md`) |
+| bytes streamed per token from RAM | 528.8 MB (every weight, every token — the GEMV stream in `research/CPU-PERF-2026.md`) |
 | bytes read per token from disk | **0** |
 
 Read granularity at load is one memmap slice per tensor: codes `R*(C/4)` bytes and fp16 scales `R*(C/128)*2`
@@ -752,7 +752,7 @@ by `kindi/quant.pack` (the float/QAT path) and `kindi/synthpack`, in `bcodes.bin
 The reader now checks that the three staged matrices are adjacent and, when they are, performs **one positional
 read of the whole staged expert** before copying the three matrices into the resident slots. The reader is still
 on the Python fetch callback; there is no separate I/O thread, and no `io_uring`/`O_DIRECT` (Linux-only) or
-`MADV_WILLNEED` (already measured worse in `appendix.md` §P8). `kindi/quant.pack` also gained `pcodes.bin`
+`MADV_WILLNEED` (already measured worse in `research/appendix.md` §P8). `kindi/quant.pack` also gained `pcodes.bin`
 support, so the real-weight fixture below can exercise the memcpy path rather than the conversion path.
 
 **Selftests.** `packio` now checks the ordering; `cpu` `selftest` checks adjacency of `bcodes.bin`, `dpm.bin` and

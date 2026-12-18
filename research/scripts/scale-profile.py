@@ -1,15 +1,15 @@
 """Where in a window does a format's NLL cost sit: a per-position profile of the paired delta.
 
-`scripts/rope-longctx.py` (and `tools/nll --prefill`) can say what a format costs on average over a walk. That average
+`research/scripts/rope-longctx.py` (and `tools/nll --prefill`) can say what a format costs on average over a walk. That average
 hides the shape, and the shape is the finding: a cost that is flat in position is per-token quantisation noise, while a
 cost that grows with position is an error written into a recurrent state and carried forward - the two want different
 fixes, and the second one means the number gets worse as the context gets longer. The 2B packs differ only in how their
 block scales are stored (`bonsai-2b-v1` keeps fp16, `bonsai-2b-v2` keeps an 8-bit index into a per-tensor table, with
 identical codes), which makes them the clean pair for this.
 
-    python -u scripts/rope-longctx.py walk --pack PACK_A --out a.jsonl --ctx 2048 --prefill 0
-    python -u scripts/rope-longctx.py walk --pack PACK_B --out b.jsonl --ctx 2048 --prefill 0
-    python scripts/scale-profile.py join --a a.jsonl --b b.jsonl --bins 64 --block 32 --json out.json
+    python -u research/scripts/rope-longctx.py walk --pack PACK_A --out a.jsonl --ctx 2048 --prefill 0
+    python -u research/scripts/rope-longctx.py walk --pack PACK_B --out b.jsonl --ctx 2048 --prefill 0
+    python research/scripts/scale-profile.py join --a a.jsonl --b b.jsonl --bins 64 --block 32 --json out.json
 
 The delta is `b - a` in nats a token, so positive means `b` is worse at that position. The bins are the shape, the
 quarters are the accumulation in four numbers, and the slope answers the actual question with an interval: nats per

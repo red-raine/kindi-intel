@@ -180,7 +180,7 @@ def main(argv):
     print("  direction between runs, and does not improve with width - what is being timed is the dispatch loop, not the")
     print("  experts.")
     print("  The saving becomes time in a dispatcher that is not Python - the same reason kindi's expert paging is")
-    print("  callback-bound at ~0.3 ms a fetch (docs/CPU-PERF-2026.md).")
+    print("  callback-bound at ~0.3 ms a fetch (research/CPU-PERF-2026.md).")
     return 0
 
 

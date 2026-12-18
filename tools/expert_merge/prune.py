@@ -631,7 +631,7 @@ def main(argv):
             names = [d[0] for d in meta.get("docs", [])] or None
             print("  gate corpus: the log's own documents (in-sample - the plan was chosen on these tokens)")
         docs = corpus(tok, names, per_doc=per_doc)[:ndocs] if names else corpus(
-            tok, ("docs/CPU-PERF-2026.md", "tools/kl.py"), per_doc=per_doc)
+            tok, ("research/CPU-PERF-2026.md", "tools/kl.py"), per_doc=per_doc)
         if not docs:
             raise SystemExit("prune: no corpus to gate on (the log's own documents are not in this tree)")
         print("    %s" % ", ".join("%s(%d tokens)" % (n, len(i)) for n, i in docs))

@@ -15,7 +15,7 @@ Goal: use the local lab stack to perfect import+inference end-to-end, and produc
 Cluster: `sol` (Arc Pro B50, 125GB, OpenVINO/NPU/Level Zero/XPU) and `nyx` (Arrow Lake-P, 58GB). Use for native ternary/FT/distill experiments where CPU is prohibitive; keep gates local where possible.
 
 ## Autoresearch loop (mechanical)
-1. **Hypothesize** (NanoResearch) from `masterplan.md`, `appendix.md`, cutting-edge 2026 papers (see below), and lab history.
+1. **Hypothesize** (NanoResearch) from `research/masterplan.md`, `research/appendix.md`, cutting-edge 2026 papers (see below), and lab history.
 2. **Implement** in isolated worktree (Mecha-Sharness). Minimal change, match conventions.
 3. **Evaluate** (jitral-scientest) with `tools.autoresearch_eval` where possible: paired NLL (Δ, 95% CI, tokens), optional `tools.funcscreen`, optional `tools.prepost` 1k; verdict `gated|open|killed|not_run`. If CI covers zero → open; secondary regressions → downgrade.
 4. **Keep/Revert** based on verdict; log to `research/lossless-conversion/research_log.md` and `autoresearch-results.tsv`. Commit findings (not file lists) if kept.
@@ -63,7 +63,7 @@ All claims must include tokens/counts, intervals, and limitations.
 6. **Scale**: apply perfected pipeline to larger models (Qwen3-Coder-30B-A3B) with same gates.
 
 ## Immediate next actions
-- [ ] Update `masterplan.md` status board with lab/autoresearch/RE items
+- [ ] Update `research/masterplan.md` status board with lab/autoresearch/RE items
 - [ ] Update `research/lossless-conversion/research.md` with hypotheses H1-H5 and loop
 - [ ] Create/update `docs/REVERSE-ENGINEERING-RUNNERS.md`
 - [ ] Run prepost baseline on bonsai-2b-v2 (fuller) and record

@@ -2,7 +2,7 @@
 
 Runs a 50M-class MiniMinion on this machine's CPU (no XPU/GPU here) for a few dozen steps, measures
 tokens/sec, and prints how long the published token budgets would take at that rate. This is the
-feasibility gate for the from-scratch plan: it is why appendix.md rejects a 0.5B run locally.
+feasibility gate for the from-scratch plan: it is why research/appendix.md rejects a 0.5B run locally.
 
   python -u tools/bitnet_qat/smoke.py [--steps 20]
 """

@@ -1,6 +1,6 @@
 """Can a 64-row router be re-fitted in closed form to the teacher's routing, better than pooling its rows?
 
-This is `P4`'s cheap half. `masterplan.md` §3 P4 asks for a router fitted to reproduce the teacher's routing
+This is `P4`'s cheap half. `research/masterplan.md` §3 P4 asks for a router fitted to reproduce the teacher's routing
 distribution on the merged stacks, and gates it on a 1,275-token paired NLL walk. That walk costs ~1.5 h and needs a
 pack written with the fitted rows, so the question worth answering first is whether the fit has any headroom at all:
 the route log already holds what a fit would be fitted on - `xn`, the vector the experts saw, and `route_logits`, the

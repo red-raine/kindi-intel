@@ -9,7 +9,7 @@ Implements the published recipe (arXiv 2402.10095 / JMLR 2025) honestly at resea
     latent matrices so the ternary scales are not collapsed.
 
 This is a *research* harness. The token budget for a useful 0.5B from-scratch model is measured in
-`smoke.py` and recorded in appendix.md: below ~3B parameters, published results show native ternary
+`smoke.py` and recorded in research/appendix.md: below ~3B parameters, published results show native ternary
 underperforming fp16 at equal tokens (BitNet b1.58, JMLR 2025), and this box's CPU throughput makes
 multi-billion-token runs infeasible locally. It is a framework for small experiments (50M class,
 ~1–10B tokens on a GPU node), not a production training pipeline.

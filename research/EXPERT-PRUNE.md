@@ -21,7 +21,7 @@ mass is exactly what the model loses there.
 
 It is not the loss. The rest of the loss is how much the survivors disagree with the expert that went, and that
 number is not in the log - it lives in the expert weights, which is a different measurement (and
-[the merge note](EXPERT-MERGE.md) shows the weights are not interchangeable even when the router groups two experts
+[the merge note](../research/EXPERT-MERGE.md) shows the weights are not interchangeable even when the router groups two experts
 together). So the plan is fitted to mass and then **gated on NLL**: the tool does not present mass as a loss
 estimate, and the gate is what decides whether a plan is usable.
 
@@ -131,7 +131,7 @@ beyond it, as at 32) is reported as established.
 ## 1,785 tokens: the plan that certifies
 
 So the gate was widened to **1,785 held-out tokens over seven documents** - `docs/BENCHMARKS.md`, `kindi/tp.py`,
-`docs/PACK-ZOO.md`, `docs/TESTING.md`, `docs/RECIPES.md`, `tools/nll.py`, `docs/EXPERT-MERGE.md`, 256 each, none of
+`docs/PACK-ZOO.md`, `docs/TESTING.md`, `docs/RECIPES.md`, `tools/nll.py`, `research/EXPERT-MERGE.md`, 256 each, none of
 them in the fit - and the three arms the note has an opinion about were re-run (112 and 96 in one process, 64 in a
 second), each against a baseline it measured itself:
 
@@ -308,7 +308,7 @@ the plan certified above, so that arm is a reproducibility check as much as a P0
 One of the seven documents was edited after that certification, so this baseline reads 3.6670 where the earlier run read
 3.6742; the two are not the same corpus, and only this run's pairing is quoted.
 
-The 96 arm was walked a second time on the 1,270-token five-document corpus of `docs/EXPERT-MERGE.md`, where it reads
+The 96 arm was walked a second time on the 1,270-token five-document corpus of `research/EXPERT-MERGE.md`, where it reads
 **+0.0264 [+0.0036, +0.0482]** - resolved worse, against the +0.0173 here whose interval covers zero. Different corpora,
 so the deltas are not comparable; the two agree on the verdict that 96 of 128 does not certify. That run also settles
 whether the guard is doing anything at this budget: a second process without `--protect-json` chose the identical plan
@@ -433,7 +433,7 @@ python -m tools.expert_merge.prune --pack MODEL.gguf --routes routes.npz --keep 
 # the same gate with the outlier guard: 96 and 64, the flagged experts forced into every layer's keep set
 python -m tools.expert_merge.prune --pack MODEL.gguf --routes routes.npz --keep 96,64 \
     --protect-json superex.json --gate \
-    --corpus docs/BENCHMARKS.md,kindi/tp.py,docs/PACK-ZOO.md,docs/TESTING.md,docs/RECIPES.md,tools/nll.py,docs/EXPERT-MERGE.md \
+    --corpus docs/BENCHMARKS.md,kindi/tp.py,docs/PACK-ZOO.md,docs/TESTING.md,docs/RECIPES.md,tools/nll.py,research/EXPERT-MERGE.md \
     --docs 7 --tokens 255 --json gate-guard-96-64.json
 # then the verdicts, from the shards (refuses shards whose baseline disagrees)
 python -m tools.expert_merge.prunegate gate-112-96.json
@@ -441,10 +441,10 @@ python -m tools.expert_merge.prunegate gate-112-96.json
 # P1: saliency and entropy budgets, each gated separately on the same held-out 1,778-token corpus
 python -m tools.expert_merge.prune --pack MODEL.gguf --routes routes.npz --keep 96 \
     --saliency superex.json --entropy-budgets --protect-json superex.json --gate \
-    --corpus docs/BENCHMARKS.md,kindi/tp.py,docs/PACK-ZOO.md,docs/TESTING.md,docs/RECIPES.md,tools/nll.py,docs/EXPERT-MERGE.md \
+    --corpus docs/BENCHMARKS.md,kindi/tp.py,docs/PACK-ZOO.md,docs/TESTING.md,docs/RECIPES.md,tools/nll.py,research/EXPERT-MERGE.md \
     --docs 7 --tokens 255 --json prune-p1-gate96.json
 python -m tools.expert_merge.prune --pack MODEL.gguf --routes routes.npz --keep 80 \
     --saliency superex.json --entropy-budgets --protect-json superex.json --gate \
-    --corpus docs/BENCHMARKS.md,kindi/tp.py,docs/PACK-ZOO.md,docs/TESTING.md,docs/RECIPES.md,tools/nll.py,docs/EXPERT-MERGE.md \
+    --corpus docs/BENCHMARKS.md,kindi/tp.py,docs/PACK-ZOO.md,docs/TESTING.md,docs/RECIPES.md,tools/nll.py,research/EXPERT-MERGE.md \
     --docs 7 --tokens 255 --json prune-p1-gate80.json
 ```

@@ -103,6 +103,6 @@ remembers this runner. Use `tools.selftest` as the pre-commit habit rather than 
 ## Why it is worth running
 
 The first execution found two defects in code that had been reported as working: `--version` printed `kindi 0.3.0` while
-every other banner printed `Kindi 0.3.0`, and one link in [CPU-PERF-2026.md](CPU-PERF-2026.md) pointed at
+every other banner printed `Kindi 0.3.0`, and one link in [research/CPU-PERF-2026.md](../research/CPU-PERF-2026.md) pointed at
 `kindi/kcpu.c` relative to `docs/` instead of `../kindi/kcpu.c`. Both are fixed. Neither would have been caught by any
 of the four arithmetic suites, which is the argument for the two structural checks existing at all.

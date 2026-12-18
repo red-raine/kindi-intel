@@ -1,6 +1,6 @@
 """The 48 prompts the K/V cache formats are compared on, fixed here so the sweep is one number.
 
-The V-format study in `docs/CPU-PERF-2026.md` reports every arm over "48 prompts - factual answers, code in four
+The V-format study in `research/CPU-PERF-2026.md` reports every arm over "48 prompts - factual answers, code in four
 languages, maths, translation, JSON, SQL, shell, enumeration, sentiment" and 160 greedy tokens. Those prompts lived in
 a shell harness outside the repository, so the one comparison that had no interval behind it could not be re-run from
 the tree. This is that set: twelve categories, four prompts each, prompt-only text that asks a trained model to

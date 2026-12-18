@@ -30,7 +30,7 @@ not decode, each chunk written at a `Content-Range`-validated offset. The repair
 damaged one up to 3,490,000,000 bytes and differs from 3,504,728,316 - the exact byte `--verify` names - so the
 measurement below is the same GGUF, not a substitute model.
 
-Corpus: four documents from this repository (`docs/CPU-PERF-2026.md`, `tools/kl.py`, `README.md`, `kindi/cpu.py`),
+Corpus: four documents from this repository (`research/CPU-PERF-2026.md`, `tools/kl.py`, `README.md`, `kindi/cpu.py`),
 the first 96 tokens of each, one prefill per document — **384 tokens per layer** of the text a pack like this is
 quantised for. The router log stores, per layer and token, the 128 logits, the top-8 ids and renormalised weights, and
 `x_n = ffn_norm(x)`: the vector the experts were actually given, which is what a merge has to be judged on.
@@ -354,13 +354,13 @@ is deterministic. Same five documents, same 1,270 scored tokens:
 The guard is inert at 96 on this corpus as it was on the 1,785-token one: the same walk run without `--protect-json`
 picks the identical plan (74.8% of the bytes, 0.6% of the mass dropped) and reads the identical +0.0264
 [+0.0036, +0.0482] to four decimals. At this budget the four super experts are kept by the DP regardless, so 96 is a
-budget question and not a protection question - which is exactly what `docs/EXPERT-PRUNE.md` recorded.
+budget question and not a protection question - which is exactly what `research/EXPERT-PRUNE.md` recorded.
 
 Read plainly. At 75% of the expert bytes pruning costs 0.026 nats; the merge at 50% costs 1.08 — a factor of 40. And at
 **matched bytes** the two are not close either: prune 64 of 128 keeps 7.59 GB of expert weights, within 1% of the
 7.60 GB half of the control's 15.19 GB that the merge keeps, and costs **+0.0902 [+0.0432, +0.1389]** where the merge
 costs **+1.0770 [+0.9362, +1.2156]** — a factor of 12 at the same budget. That is the comparison that answers "which do
-you ship", and it is this repository's own measurement of what `appendix.md` §C records from the literature: on this
+you ship", and it is this repository's own measurement of what `research/appendix.md` §C records from the literature: on this
 model class pruning beats merging at equal bytes.
 
 Why the prune is cheap is not a mystery and is worth stating, because it bounds the claim. A prune keeps the source's
@@ -371,12 +371,12 @@ its interval comes from. The two arms are therefore not the same object at the s
 budget the merged model buys nothing the pruned model does not already have.
 
 One caveat keeps the number honest: the guard is **not** inert at 64. Without `--protect-json` that plan drops L1E68 and
-`docs/EXPERT-PRUNE.md` measures the difference at 0.0049 nats, so **+0.0902 is the guarded arm**, and it reproduces the
+`research/EXPERT-PRUNE.md` measures the difference at 0.0049 nats, so **+0.0902 is the guarded arm**, and it reproduces the
 documented +0.0965 unguarded / +0.0914 guarded numbers on a different corpus. The verdict does not depend on the guard,
 but which number to quote does.
 
 How prune-96 itself should be read on this corpus: **not lossless within 0.020**, interval excluding zero at +0.0264.
-On the 1,785-token held-out corpus of `docs/EXPERT-PRUNE.md` the same budget read +0.0164 with an interval covering
+On the 1,785-token held-out corpus of `research/EXPERT-PRUNE.md` the same budget read +0.0164 with an interval covering
 zero. Those are two corpora and the deltas are not comparable; what the pair establishes is that 96 of 128 certifies
 on neither: +0.0264 with an interval excluding zero here, +0.0173 with an interval covering zero there. 112 remains the
 certified budget.

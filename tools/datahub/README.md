@@ -50,7 +50,7 @@ FAIL: mbpp: 100 of 974 ids missing (1-10, 511-600)
 
 That is the shared reference file as it stands on 2026-11-03, and the gate refuses it: those 100 ids are MBPP's
 `prompt` (1-10) and `validation` (511-600) splits, so a corpus can quote either verbatim and pass as uncontaminated.
-`proposals/mbpp-reference-gap/` carries the fill and the behavioural proof.
+`research/proposals/mbpp-reference-gap/` carries the fill and the behavioural proof.
 
 * `--expect FAMILY=N` or `FAMILY=LO:HI` restates the claim, repeatably. Naming a family enforces it even when the set
   holds none of it; a default claim (HumanEval 164 from 0, MBPP 974 from 1) applies only to a family the set mentions,
@@ -80,7 +80,7 @@ configuration and per-source reports, so a corpus carries its own provenance.
   `reference_sets.json` holds HumanEval 164 (ids 0-163), MBPP 500 (ids 11-510) and MBPP-sanitized 374 (ids 601-974);
   MBPP ids 1-10 and 511-600 are absent, so 100 of 974 problems cannot be detected. The check exists to make that a
   refusal rather than a footnote - it reports the gap, it does not close it. Reported in
-  `B:/datasets/research/msg/exodus-2026-11-02.md`, filled by `proposals/mbpp-reference-gap/`.
+  `B:/datasets/research/msg/exodus-2026-11-02.md`, filled by `research/proposals/mbpp-reference-gap/`.
 * **`--near-dup` is O(candidates) and keeps a shingle set per accepted record in memory.** It is off by default for that
   reason; on a 2 GB corpus it is not affordable without an external LSH index.
 * **No semantic checks.** Nothing here decides whether a record is *good*, only whether it is well-formed, unique,

@@ -249,7 +249,7 @@ def selftest():
 
 def real(pack, ntokens=40, windows=3):
     """the end-to-end table on a converted pack: the formats against fp16 on real text, several windows so one passage
-    cannot decide it. This is the run the whole question was waiting for - see CPU-PERF-2026.md."""
+    cannot decide it. This is the run the whole question was waiting for - see research/CPU-PERF-2026.md."""
     ids_all = tokenise(pack, DEFAULT_TEXT, ntokens * windows)
     hd = int(getattr(_engine(pack, 0, ctx=ntokens + 8), "dims", {}).get("head_dim", 64))
     print("pack %s, head_dim %d, K = q8_0, V varies; mean over %d windows of %d tokens\n"

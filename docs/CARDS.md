@@ -165,7 +165,7 @@ Marlin's INT4 kernel can fill that gap, and what blocks it, is [INT4-MARLIN.md](
 - Finer int8 activation scaling does not rescue the int8 path. On the same 48 prompts and 7,680 decisions, per-64 and
   per-32 groups move the logit drift by 12% and the divergence count by nothing (13, 12 and 16 of 48 prompts), because the
   step is a group maximum and barely shrinks with the group; a calibrated per-channel scale is 6.5x worse, because one grid
-  per column cannot follow the token. `docs/CPU-PERF-2026.md` has the measurements, and `KINDI_CPU_Q8G` and
+  per column cannot follow the token. `research/CPU-PERF-2026.md` has the measurements, and `KINDI_CPU_Q8G` and
   `KINDI_CPU_Q8C` select the schemes.
 - `kindi verify-tier` checks that the kernel tiers (scalar C, AVX2, int8 activations) compute the same thing, and
   reports what each costs. The engine runs the same gate at load and picks the fastest tier that is bit-exact, so
@@ -191,13 +191,13 @@ Marlin's INT4 kernel can fill that gap, and what blocks it, is [INT4-MARLIN.md](
   cycle. Cache and bandwidth work therefore buys nothing: the pair table's 32 KB of L1 thrash, pinned away entirely,
   costs 0%. To go faster, remove instructions per weight word. Thread binding measured a wash here, so leave
   `OMP_PROC_BIND=close` alone rather than tuning it. Roadmap and the twenty triaged techniques:
-  `docs/CPU-PERF-2026.md`.
+  `research/CPU-PERF-2026.md`.
 - The two-token kernel confirms the diagnosis from the other side, and says what is *not* the lever. 8 to 16
   independent accumulator chains changes nothing at any working set, opening a second group window is neutral, and 4
   chains instead of 8 is 5% faster at every size - so the chain-count axis is flat to negative and the kernel is not
   ILP-bound. Its cache-resident rate is 13.8 GB/s of weight stream against 14.3 GB/s at 432 MB, so residency buys it
   nothing either. Fewer permutes per weight word is the only lever left
-  (`docs/CPU-PERF-2026.md#the-cache-resident-shortfall-is-not-ilp-measured`).
+  (`research/CPU-PERF-2026.md#the-cache-resident-shortfall-is-not-ilp-measured`).
 - `perf` is not installed on this WSL image and needs root. `~/kt/perf/gb.c` reads the PMU through
   `perf_event_open` instead, one event set per thread, and is how to re-measure the GEMV (working-set sweep, table
   pinning, prefetch on/off, binding).

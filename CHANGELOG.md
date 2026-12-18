@@ -11,7 +11,7 @@
   table measured that way said "8 physical cores" over logicals 0-7. The parse is fixed, every table prints its mask,
   and the selftest asserts that each logical belongs to exactly one core's mask. Re-measured, tiling the LUT GEMV wins
   **1.80x [1.71, 1.91]** at expert width instead of 1.55x and the narrow-width `512 x 512` win is gone; the pair
-  table's lead over the best tiled LUT arm narrows to 1.22x. [docs/TERNARY-LUT-AND-PAGING-2026.md](docs/TERNARY-LUT-AND-PAGING-2026.md).
+  table's lead over the best tiled LUT arm narrows to 1.22x. [research/TERNARY-LUT-AND-PAGING-2026.md](research/TERNARY-LUT-AND-PAGING-2026.md).
 - **GLM-5.3-Flash and MiniMax M3 conversion support.** `kindi convert` recognises `glm5-next` and `minimax-m3` and
   writes a **catalog pack** for them: `kindi_pack.json` plus `tensors.json` with every tensor's shape, type, bytes and
   role in its block, the geometry the header declares, the attention its tensors prove, a byte price per group, what a
@@ -45,7 +45,7 @@
   the 30 s that takes, then return to 3.68. With the drive idle an expert read is **3.3-4.0 ms**, not 9.5, so the
   double-buffer ceiling is 33% rather than 17% and one expert read is made free by 2 tokens rather than 5-6. The copy
   itself settles nothing upward - it is read+write on one medium, so its one-way share is a floor on the device, never
-  a ceiling on reads. [docs/TERNARY-LUT-AND-PAGING-2026.md](docs/TERNARY-LUT-AND-PAGING-2026.md).
+  a ceiling on reads. [research/TERNARY-LUT-AND-PAGING-2026.md](research/TERNARY-LUT-AND-PAGING-2026.md).
 - **`--read MS` on `prefetch_budget` and `cluster_budget`.** The read rate those two models were hard-wired to is the
   commit-bound one; both now take the rate they should be run with. At the idle 3.7 ms the prefetch crossover moves
   from B=8 to B=4 and its best batch from B=4-6 to B=2, and the clustering crossover from B=8 to B=2 (chosen groups)
@@ -53,7 +53,7 @@
 - **`tools.bitnet_gemm.batch_stream`.** Runs the batched expert-paging pipeline instead of modelling it: a reader thread
   fills the next 15.8 MB expert while the production kernel multiplies the current one into the batch. At batch 8
   streaming is 2.3-7x worse than residency on this host - a read costs ~20 ms with the batch computing rather than the
-  9.5 ms it costs alone, and the captured router fetches 4.4 experts per token at that size. [docs/TERNARY-LUT-AND-PAGING-2026.md](docs/TERNARY-LUT-AND-PAGING-2026.md).
+  9.5 ms it costs alone, and the captured router fetches 4.4 experts per token at that size. [research/TERNARY-LUT-AND-PAGING-2026.md](research/TERNARY-LUT-AND-PAGING-2026.md).
 - **`tools.bitnet_gemm.libcompare`, and `kc_rows8_gemv` in the CPU library.** Puts the pair-table kernel and the T-MAC
   LUT on one matrix in one process, which is the comparison the paging note had been making across sources. The two
   agree to 2.2e-07 of their largest output, so correctness is not what separates them - speed is, and **the shipped pair
@@ -63,7 +63,7 @@
   is justified by speed: the best tiled LUT arm is still 1.22x behind the untiled pair table. `--sweep` is not a result
   yet - thread scaling on this host is non-monotone at 47% background load, and pairing does not make arms exchangeable
   when they contend with the background differently.
-  [docs/TERNARY-LUT-AND-PAGING-2026.md](docs/TERNARY-LUT-AND-PAGING-2026.md).
+  [research/TERNARY-LUT-AND-PAGING-2026.md](research/TERNARY-LUT-AND-PAGING-2026.md).
 - **`tools.expert_merge.prune`.** Which experts a layer can simply not have, under an exact per-layer byte budget,
   decided from the captured router log and solved by the RCO knapsack - `drop` for 0 bytes and the expert's routing
   mass as its error, `keep` for its bytes and no error. On Qwen3-Coder-30B-A3B (48x128 experts, 208.5 MB a layer)
@@ -71,7 +71,7 @@
   and 5.6% of the routing mass; 40 of 128 experts in some layers were never routed to at all. The plan is applied as a
   router mask, so the two arms of the NLL gate share one loaded pack; on 94 held-out tokens the 96-expert plan scores
   -0.0171 nats/token (-0.0625..+0.0469) and the 64-expert plan -0.0712 (-0.2194..+0.0595), so neither costs anything
-  measurable and neither interval settles the sign. [docs/EXPERT-PRUNE.md](docs/EXPERT-PRUNE.md).
+  measurable and neither interval settles the sign. [research/EXPERT-PRUNE.md](research/EXPERT-PRUNE.md).
   **`--protect L:E,...` / `--protect-json superex.json`** is the guard routing mass cannot provide: the flagged experts
   are taken out of each layer's budget first and kept unconditionally, so the solve is the same knapsack at a smaller
   budget. It spends budget rather than raising it and refuses a guard that does not fit. On this pack the four experts
@@ -92,7 +92,7 @@
   routed pair. K-quants decode here but do not encode, so both arms are written at one type through one path and
   `--groups 128 --expert-type Q4_0` is the unmerged control. On 94 held-out tokens: control 4.9053, merged 64 pairs
   **6.2641**, i.e. **+1.3588 nats/token** (+0.8984..+1.8029) and ~3.9x the perplexity for half the expert bytes
-  (8.16 GB against the control's 16.32 GB). [docs/EXPERT-MERGE.md](docs/EXPERT-MERGE.md).
+  (8.16 GB against the control's 16.32 GB). [research/EXPERT-MERGE.md](research/EXPERT-MERGE.md).
 - **`mergepack --retopk` / `--used N` and `--compare`.** The first rewrites `expert_used_count` and copies every other
   byte, so the same merged weights can be walked at another routing breadth; the second gates packs that already exist
   with one baseline walk for every arm. On the 64-pair pack, read at the control's own fraction (4 of 64 = 8 of 128 =
@@ -104,7 +104,7 @@
   crossover from B=64 to B=8 and the table from 58.8 GB to 5.5 GB, but a random partition of the same size reaches
   B=8 too, and batch 1 still reads 5.24 matrices against the 1.52 it would need. It also reports what the merge
   replaces: 59.5% of a token's routing weight at 12 clusters would be computed by an averaged matrix.
-  [docs/TERNARY-LUT-AND-PAGING-2026.md](docs/TERNARY-LUT-AND-PAGING-2026.md).
+  [research/TERNARY-LUT-AND-PAGING-2026.md](research/TERNARY-LUT-AND-PAGING-2026.md).
 
 ### Fixed
 

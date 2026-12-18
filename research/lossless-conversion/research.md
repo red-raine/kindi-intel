@@ -12,7 +12,7 @@ Verdicts: `gated|open|killed|not_run`. If CI covers zero → open. Secondary reg
 - Stack: mini-minion-0 (orchestrator), NanoResearch (hypotheses), jitral-scientest (gates), Mecha-Sharness (parallel/worktrees), model-zoo (distill/eval), autoresearch-skill (external loop). Gitea: http://192.168.8.217:3005/{antigravity-crystal-eyes/mini-minion-0, opencode/NanoResearch, opencode/Mecha-Sharness, opencode/model-zoo, opencode/jitral-scientest}
 - Cluster: `sol` (Arc Pro B50, XPU/OpenVINO/NPU) for GPU-heavy, `nyx` CPU-only.
 - Loop: hypothesize → implement (isolated worktree) → evaluate (mechanical gate) → keep/revert → log (research_log.md + autoresearch-results.tsv).
-- RE track: use `leanrea`/learnrea to triage llama.cpp/airllm/colibri/strata, extract useful ideas, gate by evidence. See `docs/AUTORESEARCH-LAB-2026.md`, `docs/REVERSE-ENGINEERING-RUNNERS.md`.
+- RE track: use `leanrea`/learnrea to triage llama.cpp/airllm/colibri/strata, extract useful ideas, gate by evidence. See `research/AUTORESEARCH-LAB-2026.md`, `docs/REVERSE-ENGINEERING-RUNNERS.md`.
 
 # Constraints
 - Paired walk: same tokens/order/arms, per-token delta, 95% block-bootstrap CI.

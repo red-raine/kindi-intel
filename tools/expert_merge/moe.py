@@ -284,7 +284,7 @@ class Qwen3Moe(object):
         and the experts a layer unpacks are the union over it. For a single 256-token document that union already
         runs close to all 128, so adding a second document costs a GEMV rather than another dequant: the expensive
         half of the forward is paid once a layer for the corpus instead of once a layer a document. That is the whole
-        cost model of a gate - `docs/EXPERT-PRUNE.md` priced a document at ~17 minutes for this reason.
+        cost model of a gate - `research/EXPERT-PRUNE.md` priced a document at ~17 minutes for this reason.
 
         Positions restart at 0 for each document, which is what makes this the same computation as scoring them one
         at a time: a document's second token sees its own first token and nothing from the document before it. The

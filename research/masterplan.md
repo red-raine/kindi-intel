@@ -20,14 +20,14 @@ Anything that trades 1 for 2 has to say which nats it spent and quote the interv
 
 | finding | number | evidence |
 |---|---|---|
-| Ternary refit of a float checkpoint | **+0.021 nats** over the QAT-original, split by refit table / scale / norms arms | `docs/TERNARY-OPTIMIZATION-MATRIX.md`, `kindi/refit.py` |
-| Prune to 112 of 128 experts a layer | **+0.0045 nats**, 95% CI −0.0082..+0.0174 → **lossless within 0.02**, for 82.9% of expert bytes | `docs/EXPERT-PRUNE.md`, 1,785 held-out tokens |
+| Ternary refit of a float checkpoint | **+0.021 nats** over the QAT-original, split by refit table / scale / norms arms | `research/TERNARY-OPTIMIZATION-MATRIX.md`, `kindi/refit.py` |
+| Prune to 112 of 128 experts a layer | **+0.0045 nats**, 95% CI −0.0082..+0.0174 → **lossless within 0.02**, for 82.9% of expert bytes | `research/EXPERT-PRUNE.md`, 1,785 held-out tokens |
 | Prune to 96 a layer | +0.0164, CI −0.0023..+0.0356 → **not established** | same |
-| Merge 128 → 64 pairs, both arms Q4_0 | **+1.077 nats** at the control's own routing fraction (4 of 64), +1.3588 at 8 of 64 | `docs/EXPERT-MERGE.md`, 1,275 tokens |
+| Merge 128 → 64 pairs, both arms Q4_0 | **+1.077 nats** at the control's own routing fraction (4 of 64), +1.3588 at 8 of 64 | `research/EXPERT-MERGE.md`, 1,275 tokens |
 | …of which **routing** costs | **≤ +0.17**, point +0.128 *in the pooled router's favour*, CI −0.0139..+0.1695 | kept-router arm, `mergepack --keep-router` |
 | …of which **arithmetic** costs | **≥ +1.08** | same |
-| Absorb 32 cold experts into 96 groups (REAM/RAVE shape), same 96 Q4_0 slabs as prune-96 | **+0.2533 [+0.1803, +0.3209]** vs control; **+0.2269 [+0.1549, +0.2937] worse than prune-96** (paired, one process) | `docs/EXPERT-MERGE.md`, 1,270 tokens |
-| Super experts in this pack | 4 experts at **210–2,152× their own layer's median output**: L2E92 (947, 2,152×), L1E114 (283, 927×), L3E82 (179, 525×), L1E68 (64, 210×). Next largest in the pack is 42.7×. **Mass ranks them 27, 27, 38 and 92 of 128** | `tools/expert_merge/superex.py`, `docs/EXPERT-PRUNE.md` |
+| Absorb 32 cold experts into 96 groups (REAM/RAVE shape), same 96 Q4_0 slabs as prune-96 | **+0.2533 [+0.1803, +0.3209]** vs control; **+0.2269 [+0.1549, +0.2937] worse than prune-96** (paired, one process) | `research/EXPERT-MERGE.md`, 1,270 tokens |
+| Super experts in this pack | 4 experts at **210–2,152× their own layer's median output**: L2E92 (947, 2,152×), L1E114 (283, 927×), L3E82 (179, 525×), L1E68 (64, 210×). Next largest in the pack is 42.7×. **Mass ranks them 27, 27, 38 and 92 of 128** | `tools/expert_merge/superex.py`, `research/EXPERT-PRUNE.md` |
 | Their fate in our plans | 112 and 96 keep all four; **64 drops L1E68** (mass rank 92, 0.28% of its layer's mass) and 32 drops L1E68 and L2E92. 96 survives only because 96 > 92; the 64 arm's +0.0965 is **not** caused by dropping E68 — keeping it is worth 0.0049 (P0, below) | same |
 
 The merge row is the most important: at 50% expert reduction the merge costs 1.08–1.20 nats, and the router is not
@@ -54,7 +54,7 @@ this project's compression lever. Pruning is.**
 
 ## 2. What the research changed
 
-Read `appendix.md` for links and numbers. Five conclusions that moved the plan:
+Read `research/appendix.md` for links and numbers. Five conclusions that moved the plan:
 
 1. **Pruning beats merging at equal bytes on exactly this model class.** REAP (ICLR 2026) measured Qwen3-30B-A3B at
    25% and 50% reduction, no fine-tuning: pruning −1.9% coding at 25% / −6.9% at 50%; merging worse than −5% and −20%.
@@ -77,7 +77,7 @@ Read `appendix.md` for links and numbers. Five conclusions that moved the plan:
    on the same bytes. What is measured: pinning the small always-hot tensors (+26%), explicit merged reads instead of
    page faults (+13–14%, up to +55% with a coalesced layout), thread count at physical cores. That is `P6`. The one
    exception, added 2026-11-05: **1.80× [1.71, 1.91]** from tiling the LUT GEMV at expert width, which is a layout and
-   occupancy win inside the compute path rather than arithmetic (`docs/TERNARY-LUT-AND-PAGING-2026.md`) — so "memory-side,
+   occupancy win inside the compute path rather than arithmetic (`research/TERNARY-LUT-AND-PAGING-2026.md`) — so "memory-side,
    not kernel-side" is right about *what the win is*, and wrong to imply the kernel has none. That figure is a
    re-measurement: 1.58×, 1.37× and the first 1.55× were all taken with SMT siblings counted as cores (the Windows
    topology parse read two WORDs where the API has two DWORDs and fell back to per-logical masks). Under `0x5555` the
@@ -150,7 +150,7 @@ earlier 1,785-token corpus), saliency was nominally lower than mass by 0.0013 na
 established advantage; saliency also drops more routing mass and has wider intervals. Entropy was rejected at both
 budgets: **+0.0622 [+0.0238, +0.1054]** at 96 and **+0.1054 [+0.0555, +0.1596]** at 80, and the combined arm was
 similarly rejected. At 80 all four arms fail 0.02. P2's screen was not run because no pruned kindi packs were
-converted; see [`docs/EXPERT-PRUNE.md`](docs/EXPERT-PRUNE.md).
+converted; see [`research/EXPERT-PRUNE.md`](../research/EXPERT-PRUNE.md).
 
 ### P2 — A functional acceptance screen beside the NLL gate — **~3 h**
 
@@ -185,13 +185,13 @@ at 8.9 GB, is a 64-way merge better than a 96-expert prune?
 *Cost:* one merge build (35 min) + one 1,275-token three-arm walk (~1.5 h).
 
 *Kill:* if prune-at-96 wins on both NLL and the functional screen, stop merging this model class and say so in
-`docs/EXPERT-MERGE.md`. (On the external evidence, this is the likely outcome.)
+`research/EXPERT-MERGE.md`. (On the external evidence, this is the likely outcome.)
 
 *Result (2026-11-10):* the comparison was run and the prune won by 12x at matched bytes, but the kill clause is
-**narrowed rather than discharged**. It was written before the REAM/RAVE structure was in `appendix.md` §C.2: both
+**narrowed rather than discharged**. It was written before the REAM/RAVE structure was in `research/appendix.md` §C.2: both
 arms here are uniform pairwise merges at the full k/N routing fraction, on one in-domain corpus, and the state of the
 art is a per-expert action set on a corpus-matched calibration mix. `P11` and `P12` are the two tests that clause now
-needs, and `docs/EXPERT-MERGE.md` states the scope instead of the old sentence.
+needs, and `research/EXPERT-MERGE.md` states the scope instead of the old sentence.
 
 ### P4 — Closed-form router re-fit, to finish the routing attribution — **~2 h**
 
@@ -234,7 +234,7 @@ the token and about 12–13 GB/s over the 499,400,704-byte streamed pair-code/sc
 documented 26.0 GB/s DRAM streaming ceiling, and the established working-set sweep is flat from 8 MB to 384 MB, so
 the shipped kernel is issue-bound rather than bandwidth-bound. `stream_probe` measures disk reads (C: 1.63 GB/s in the
 fresh run), not the resident DRAM stream. A 1.667 bpw repack would reduce bytes but add decode instructions; on this
-evidence it is a storage change, not a decode speedup. See `docs/CPU-PERF-2026.md`.
+evidence it is a storage change, not a decode speedup. See `research/CPU-PERF-2026.md`.
 
 ### P6 — The memory side, where CPU wins actually are — **~1 day**
 
@@ -259,7 +259,7 @@ negative). If our expert slabs are ≥ 4 MB after P5 packing, coalescing will no
 **0.23 GB/s** cold, **100** random 4 KB IOPS — so a 14.7 MB expert read is **64 ms** there, not the 3.3-4.0 ms the
 research's C: number gave. The NVMe at **C:** does 1.65-3.33 GB/s. Until the packs live on C: or in RAM, no pipeline,
 merged read or pinning hides 64 ms, and the double-buffer ceiling is 2.7% rather than 33%
-(`docs/TERNARY-LUT-AND-PAGING-2026.md`). Those two percentages carry a **1.8 ms** compute floor that the pinned harness
+(`research/TERNARY-LUT-AND-PAGING-2026.md`). Those two percentages carry a **1.8 ms** compute floor that the pinned harness
 has since measured at a **3.3 ms** median, which would move them to 4.9% and 47% and the break-even to ~1 token; the
 verdict does not turn on it (the read is 64 ms either way), but re-run the budget before committing anything to paging.
 Placement is the first experiment; the rest of this item is after it.
@@ -293,7 +293,7 @@ MoE pack exists to validate it (Qwen arms are GGUF-only on this host). Threads 8
  tolerance unchanged — see the status board). The Schackay3 Qwen3-Next artifact
  is a Q2_K (2.94 bpw) PT2-LLM asymmetric-group-128 conversion with PPL 5.75 → 8.69; its lessons (domain-matched
  calibration, protect router/trunk) transfer, but the artifact is `qwen3next` + K-quant and cannot be imported as
- a kindi ternary source today. See `docs/TERNARY-LUT-AND-PAGING-2026.md` ("P6 follow-up").
+ a kindi ternary source today. See `research/TERNARY-LUT-AND-PAGING-2026.md` ("P6 follow-up").
 
 *The ternary-export research verdict (2026-11-08, PTERA):* the pasted proposal's four pillars are built on
 misreadings, and one was measured and killed here. **(1) AWP:** the actual paper (arXiv 2506.10205, MERL) is
@@ -600,9 +600,9 @@ Session `5b5aa0d9-f359-4bae-960d-4e41966d24c5` (plan, `deepseek/deepseek-v4-flas
 
 **Recovered objective:** branch to support Intel **CPU/GPU/NPU** (9th-gen i9; 2× i9 Ultra mini PCs with iGPU/NPU/CPU; 1× with Intel Arc B50). Find hardware docs/features; adapt kindi for accelerated model running (fastest per hardware profile); consider disk I/O/p2p/memory, improved inference; evaluate libraries including OpenVINO, llama.cpp (SYCL/Vulkan), oneAPI/Level Zero and bleeding-edge options. This extends beyond the current CPU/AVX2 focus in §1–§3 and should be planned as additional measured profiles once P6/P5/P7 CPU-path priorities are settled.
 
-**Intel hardware support roadmap for kindi (user-requested, 2026-11-08 — plan item, not engine work).** Target profiles in order of expected value: (1) **CPU AVX2** — current engine, measured (P6/P6b/P6c). (2) **iGPU (Arc iGPU, both nodes)** — the free accelerator: same Level Zero stack as the dGPU, usable from SYCL/oneAPI or via the OpenVINO GPU plugin; worth a measured tok/s profile once torch-xpu lands on `sol` (GPU.0 vs GPU.1 vs NPU through the same harness). (3) **Arc Pro B50 (sol, GPU.1)** — the heavy GEMM target: torch native XPU on the 58M harness gives the first real GPU tok/s; that number sets every token budget below. (4) **NPU (both nodes, /dev/accel/accel0)** — OpenVINO NPU plugin for small static-shape workloads only; LLM decode on a ~13-TOPS NPU is not a plan pillar (verify, don't assume). (5) **OpenVINO GenAI stack** (`openvino-genai` + optimum-intel + NNCF) is a **deployment comparison arm**, not engine work: INT4 export → LLMPipeline on GPU.1 vs kindi ternary on CPU, measured. **Install unblocked 2026-11-09** (wheels pinned by URL; `pypi.org/simple` times out from sol, `files.pythonhosted.org` does not) and the arm's baseline is now measured on Qwen3-8B-int4-ov, greedy, 64 new tokens, decode excluding prefill, 3 runs: **CPU 9.78 tok/s · iGPU GPU.0 12.77 · dGPU GPU.1 (Arc Pro B50) 39.29**. That is the deployment reference rate; the kindi side needs a pack of the same model before the arm is a comparison. Detail and the exact reproduce command in `appendix.md`. IPEX is excluded per user instruction and because native torch XPU is the maintained path. **Cluster roles:** `sol` = GPU trainer + GenAI arm; `nyx` = CPU worker (prune gates, NLL walks, torch-CPU) — split, don't duplicate: route the CPU-bound walks to nyx, the GEMM-bound work to sol.
+**Intel hardware support roadmap for kindi (user-requested, 2026-11-08 — plan item, not engine work).** Target profiles in order of expected value: (1) **CPU AVX2** — current engine, measured (P6/P6b/P6c). (2) **iGPU (Arc iGPU, both nodes)** — the free accelerator: same Level Zero stack as the dGPU, usable from SYCL/oneAPI or via the OpenVINO GPU plugin; worth a measured tok/s profile once torch-xpu lands on `sol` (GPU.0 vs GPU.1 vs NPU through the same harness). (3) **Arc Pro B50 (sol, GPU.1)** — the heavy GEMM target: torch native XPU on the 58M harness gives the first real GPU tok/s; that number sets every token budget below. (4) **NPU (both nodes, /dev/accel/accel0)** — OpenVINO NPU plugin for small static-shape workloads only; LLM decode on a ~13-TOPS NPU is not a plan pillar (verify, don't assume). (5) **OpenVINO GenAI stack** (`openvino-genai` + optimum-intel + NNCF) is a **deployment comparison arm**, not engine work: INT4 export → LLMPipeline on GPU.1 vs kindi ternary on CPU, measured. **Install unblocked 2026-11-09** (wheels pinned by URL; `pypi.org/simple` times out from sol, `files.pythonhosted.org` does not) and the arm's baseline is now measured on Qwen3-8B-int4-ov, greedy, 64 new tokens, decode excluding prefill, 3 runs: **CPU 9.78 tok/s · iGPU GPU.0 12.77 · dGPU GPU.1 (Arc Pro B50) 39.29**. That is the deployment reference rate; the kindi side needs a pack of the same model before the arm is a comparison. Detail and the exact reproduce command in `research/appendix.md`. IPEX is excluded per user instruction and because native torch XPU is the maintained path. **Cluster roles:** `sol` = GPU trainer + GenAI arm; `nyx` = CPU worker (prune gates, NLL walks, torch-CPU) — split, don't duplicate: route the CPU-bound walks to nyx, the GEMM-bound work to sol.
 
-**Training/distillation queue on the cluster (user-requested).** The honest budgets at the *measured* CPU rate were: 58M harness ≈ 483 tok/s → 1.35B tokens ≈ 32 days, 4T ≈ 263 years. The measured B50 number replaces those projections: **3968.4 tok/s** on the 58M harness in `torch.xpu` (loss 10.486 → 9.263 in 20 steps) puts the 1.35B-token small-SLM budget at ~95 h of pure GPU time (4T tokens is still ~32 years, so a 4T pre-train remains out of reach); a 0.5B run at parity remains **not feasible** (published parity starts at 3B, and QAD/BitDistill remains a 4B-scale GPU campaign that the appendix already rejects: near, not equal, and rejected for ≤4B). HumanEval stays eval-only. **Prune experiments:** the pipeline is built and P0/P1 are measured (prune-112 certified lossless, 1,785 tokens). Queued, ready to run on nyx/sol CPU when given the model/pack: **P3** mitigated merge judged against prune-at-96; **P4** ridge router re-fit on the 384-token route log, gated at 1,275 tokens; **P2** control-vs-merge64 kill test (needs both packs converted). The user can supply further prune configs; the format is `tools/expert_merge/prune.py --routes <log> --keep N --protect-json <super-experts.json> --gate` with the inputs documented in `docs/EXPERT-PRUNE.md`.
+**Training/distillation queue on the cluster (user-requested).** The honest budgets at the *measured* CPU rate were: 58M harness ≈ 483 tok/s → 1.35B tokens ≈ 32 days, 4T ≈ 263 years. The measured B50 number replaces those projections: **3968.4 tok/s** on the 58M harness in `torch.xpu` (loss 10.486 → 9.263 in 20 steps) puts the 1.35B-token small-SLM budget at ~95 h of pure GPU time (4T tokens is still ~32 years, so a 4T pre-train remains out of reach); a 0.5B run at parity remains **not feasible** (published parity starts at 3B, and QAD/BitDistill remains a 4B-scale GPU campaign that the appendix already rejects: near, not equal, and rejected for ≤4B). HumanEval stays eval-only. **Prune experiments:** the pipeline is built and P0/P1 are measured (prune-112 certified lossless, 1,785 tokens). Queued, ready to run on nyx/sol CPU when given the model/pack: **P3** mitigated merge judged against prune-at-96; **P4** ridge router re-fit on the 384-token route log, gated at 1,275 tokens; **P2** control-vs-merge64 kill test (needs both packs converted). The user can supply further prune configs; the format is `tools/expert_merge/prune.py --routes <log> --keep N --protect-json <super-experts.json> --gate` with the inputs documented in `research/EXPERT-PRUNE.md`.
 
 **Model conversion scope (updated 2026-11-09):** the engine can build a runnable kindi weight pack today for the Qwen3-family files it already ships/accepts — the shipped Ternary-Bonsai-2 `qwen35` GGUFs (2B/4B/9B/27B via the accepted PROFILES tuple), and the retired dense **Qwen3** Bonsai-1.7B/Bonsai-8B via `QWEN3_PROFILES`. Anything else in the Qwen3 family (0.5B/1.5B/3B/4B/7B/14B, the 30B-A3B MoE, …) is convertible in principle through `kindi qat-pack` (float torch checkpoint → PTQ1_0 codes) once each size is added to the accepted-profile list and the tokenizer matches; the `qwen3moe` path needs the expert-pair-code/packer finished before an MoE GGUF becomes a runnable kindi pack, not a catalog. For non-Qwen3 Qwen models (Qwen2.5/Qwen2/Qwen1/QwQ/…) the header is detected as an unknown architecture today and refused — no FAMILIES entry, no tensor-name map, no tokenizer. Full detail and the exact missing pieces are in the new `.../MODEL-CONVERSION-SCOPE.md` section of this plan.
 
