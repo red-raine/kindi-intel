@@ -1,0 +1,56 @@
+# Two-tier evaluation stack for kindi packs (see research/PIPELINE-PLAN.md S5b).
+# Run with kiri (local Windows or a Linux node) or docker compose:
+#   kiri compose -f research/infra/docker-compose.eval.yml run --rm lm-eval
+#   kiri compose -f research/infra/docker-compose.eval.yml run --rm lighteval
+# Harbor needs a Docker socket on a Linux host; run harbor-eval there, not on Windows kiri.
+# Set MODEL_BASE_URL, MODEL_NAME, HF_TOKEN in the environment before running.
+services:
+  lm-eval:
+    image: python:3.11-slim
+    working_dir: /workspace
+    volumes:
+      - ./checkpoints:/checkpoints:ro
+      - ./eval_results:/results
+    environment:
+      - MODEL_BASE_URL=${MODEL_BASE_URL:-http://host.docker.internal:8000/v1}
+      - MODEL_NAME=${MODEL_NAME:-active_model}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-local-key}
+    command: >
+      bash -c "pip install -q 'lm-eval[api,math,ifeval]' &&
+      lm_eval --model local-completions
+      --model_args model=${MODEL_NAME:-active_model},base_url=${MODEL_BASE_URL:-http://host.docker.internal:8000/v1},api_key=${OPENAI_API_KEY:-local-key},tokenized_requests=False
+      --tasks gsm8k,gsm_symbolic,arc_challenge,bbh_cot_fewshot,ifeval
+      --output_path /results/lm_eval_sweep.json"
+
+  lighteval:
+    image: python:3.11-slim
+    working_dir: /workspace
+    volumes:
+      - ./checkpoints:/checkpoints:ro
+      - ./eval_results:/results
+    environment:
+      - MODEL_BASE_URL=${MODEL_BASE_URL:-http://host.docker.internal:8000/v1}
+      - MODEL_NAME=${MODEL_NAME:-active_model}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-local-key}
+      - HF_TOKEN=${HF_TOKEN:-}
+    command: >
+      bash -c "pip install -q 'lighteval[extended]' &&
+      lighteval endpoint openai 'model_name=${MODEL_NAME:-active_model},base_url=${MODEL_BASE_URL:-http://host.docker.internal:8000/v1},api_key=${OPENAI_API_KEY:-local-key}'
+      'leaderboard|gsm8k|0|0,leaderboard|arc_challenge|0|0,leaderboard|ifeval|0|0'
+      --output-dir /results/lighteval"
+
+  harbor-eval:
+    image: python:3.11-slim
+    working_dir: /workspace
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./eval_results:/results
+    environment:
+      - OPENAI_BASE_URL=${MODEL_BASE_URL:-http://host.docker.internal:8000/v1}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-local-key}
+    command: >
+      bash -c "pip install -q harbor &&
+      harbor run --dataset harbor-index@1.3
+      --agent terminus-2
+      --model openai/${MODEL_NAME:-active_model}
+      --n-concurrent 2"

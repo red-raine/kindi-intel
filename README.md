@@ -1,9 +1,11 @@
 > **Intel fork — branch `intel-1.1.4`.** This is [ahtx/kindi](https://github.com/ahtx/kindi) **1.1.4** plus the
 > fork's Intel work. The fork's base is a 9th-gen Intel CPU (AVX2, no AVX-512, DDR4): its CPU engine adds the
 > bit-exact two-token verify pass (`rows8_b2` / `kc_step2`), CPU speculative decode (`KINDI_CPU_SPEC`), and the
-> measured CPU tuning notes. Research, gates and the Intel audit are under `research/`
-> (`INTEL-AUDIT.md` compares this release with our 0.3.0 fork; `DOING.md` and `TODO.md` is the work list).
-> Branch `freebuff/…-support-intel-cpu` holds the 0.3.0-based research fork and its measured results.
+> measured CPU tuning notes. Research, gates and the Intel audit are under `research/` (`masterplan.md`,
+> `appendix.md`, `CPU-PERF-2026.md`, `PIPELINE-PLAN.md`, `INFRA-RUNBOOK.md`, `INTEL-AUDIT.md`, the
+> graphify wikis under `research/wiki/`; `DOING.md` and `TODO.md` are the work list). `tools/bitnet_gemm`
+> holds the host fp16 epilogue simulation. Branch `freebuff/…-support-intel-cpu` holds the 0.3.0-based
+> research fork and the experiment tools not yet ported.
 
 <p align="center"><img src="assets/kindi-banner.svg?v=1.1.4" alt="Kindi 1.1.4: language models on low-cost GPUs, from a 1 GB Quadro K420 to the RTX 50 series, the CMP 170HX and Radeon graphics. Ternary Bonsai 2B to 27B, AH-Nanbeige4.3-33B, Nemotron 3.5 Lightning 30B-A3B, DeepSeek-V4.1-Flash, Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Inkling 2 Mini." width="100%"></p>
 

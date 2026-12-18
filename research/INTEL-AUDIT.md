@@ -20,7 +20,7 @@ Read the table as a map of where to look, not as a benchmark — nothing here wa
 
 | Feature | Where (ours) | In 1.1.4? | Action |
 |---|---|---|---|
-| Two-token verify pass (`rows8_b2`, `kc_step2`, `kc_state_load`, `KINDI_CPU_SPEC`, `generate_spec`, `kindi spec-check`) | `kindi/kcpu.c`, `kindi/cpu.py`, `kindi/server.py` | **No** (`kc_step2` absent) | **Port** — the single highest-value CPU feature: 1.351x cost for 2 tokens, bit-exact to two steps, +1.18x e2e at 0.86 acceptance. |
+| Two-token verify pass (`rows8_b2`, `kc_step2`, `kc_state_load`, `KINDI_CPU_SPEC`, `generate_spec`, `kindi spec-check`) | `kindi/kcpu.c`, `kindi/cpu.py`, `kindi/server.py` | **Ported 2026-12-18** | Ported through `rows8_impl`; `tools.selftest` (12 ok) and `kindi spec-check --tokens 8` pass on the synthetic fixture. The 1.351x / +1.18x numbers are from the 0.3.0 measurements; real 2B pack verification is still open. |
 | Vector-LUT measurement surface (`kc_vlut_gemv`, `kc_b2_gemv`, `tools/vlut/`) | `kindi/kcpu.c`, `tools/vlut/` | No | Port (measurement only; int8 activations are not exact). |
 | MoE expert paging (`moe_fetch`, `kc_stage` follow-up, `--paircodes`) | `kindi/kcpu.c`, `kindi/moe.py` | Partly (1.1.4 has `kindi/moe_cpu.c`, `moe_cpu.py`, `moeaccel.c`) | Compare `moe_cpu.c` before porting — upstream may already cover it. |
 | `cputune.py` — physical cores, P/E-core affinity, `OMP_*`/`KMP_AFFINITY` env, THP off, governor check | branch `intel-npu-gpu-acceleration-7749e` | Partly (`_affinity`, `_physical_cores` in `cpu.py`) | Merge the rest (THP off, governor check, P-core policy). |
@@ -41,9 +41,9 @@ Read the table as a map of where to look, not as a benchmark — nothing here wa
 
 ## 4. Concrete steal list, in order
 
-1. Port `rows8_b2` + `kc_step2` + `kc_state_load` + server spec loop into 1.1.4's `kcpu.c`/`cpu.py`/`server.py`
-   (upstream's `rows8_avx2` is the same pair-table kernel ours was derived from, so the port is mechanical;
-   register the two-token kernel through its `rows8_impl` dispatch and keep the scalar reference).
+1. **Done on `intel-1.1.4` (2026-12-18):** ported `rows8_b2` + `kc_step2` + `kc_state_load` + server
+   spec loop into 1.1.4's `kcpu.c`/`cpu.py`/`server.py`, registered through `rows8_impl` with the scalar
+   reference kept and checked by `tools/selftest` + `kindi spec-check` on the synthetic fixture.
 2. Port `cputune.py` remainder into `kindi/cpu.py` (physical cores already there; add THP off and governor advice).
 3. On `sol`, run upstream's `tools/install_arc.sh` path with the B50 id check; keep `ov_build.py` as the comparison arm.
 4. On `nyx`, install 1.1.4 as-is (Kepler K6000 is supported); then check whether the 470.256.02 driver exposes
