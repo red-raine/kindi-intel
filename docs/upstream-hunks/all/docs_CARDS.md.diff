@@ -1,0 +1,300 @@
+diff --git a/docs/CARDS.md b/docs/CARDS.md
+index ac24c6c..6a33a66 100644
+--- a/docs/CARDS.md
++++ b/docs/CARDS.md
+@@ -92,24 +92,26 @@ Replace `...` with the variables in the section for your card. To use one card o
+ - The first start writes the 5-trit weights into the pack (`g5n_*.bin`, 5.6 GB). This takes about 12 minutes.
+   Later starts take about 30 seconds.
+ - The prompt products use int8 activations on this card. For fp32, set `KINDI_CHUNK_Q8=0` (110 tokens/s at 512
+   tokens).
+ - On a host with more than one GPU, set `CUDA_VISIBLE_DEVICES` to the GTX 1080.
++- On Windows (WSL2 or native), the WDDM driver keeps part of the card memory. Kindi fits the context to the free
++  memory, so an 8 GB card gets a smaller context. A GTX 1070 with no monitor connected got 43,008 tokens for the 27B.
++  `KINDI_MEM_RESERVE_MB` sets the memory that the fit keeps free. A smaller value gives more context, but the
++  risk of an out-of-memory error is higher.
++- The 43,008-token limit comes from the WDDM driver, not from Kindi or the card. On the same GTX 1070 in TCC mode
++  (a driver change that Kindi does not need or support), the 27B got 66,560 tokens. `kindi verify` passed in both
++  modes, and the write speed was the same (22.0 to 22.9 tokens/s). Report: epscheel (GitHub), issue #33.
+ 
+ ## GeForce RTX 3080, 10 GB (Ampere, sm_86)
+ 
+ | item | value |
+ |---|---|
+ | model | Ternary-Bonsai-2-27B |
+ | variables | `KINDI_PACK=/data/pack27b`, `KINDI_CARDS=1`, `KINDI_CTX=131072`, `KINDI_MEM_RESERVE_MB=128`, `KINDI_HEAD=exact`, `KINDI_CHECKPOINT_BUDGET_MB=1024`, `KINDI_PARK_MAX=1`, `KINDI_REPEAT_STOP=1` |
+ | docker | `--memory 14g` (the first load needs it) |
+ | context | 110,592 tokens (the fit to the free memory) |
+-| generation | 47-49 tokens/s at a short context, 29 at 64K |
+-| prompt reading | 491 tokens/s at 512 tokens, 381 at 22K |
+-
+-These figures are from kindi-rel, 10-21, not the 0.2.0 build.
+-
+ Tensor cores and speculative decoding (sm_80 and later). This is the profile of the RTX 3080 cluster servers, and
+ the installer uses it:
+ 
+ | variable | value | |
+ |---|---|---|
+@@ -134,74 +136,204 @@ reading 1,093 tokens/s at 512 to 855 at 22K.
+ - With `KINDI_TC=1`, the server reads prompts in passes of up to `KINDI_TC_TMAX` tokens.
+ - Speculative greedy output is the same as the output without speculation.
+ - The cluster runs seven servers on one 4-core host with `--memory 6g`. One server on a computer of its own can use
+   the default budgets.
+ 
+-Q4_K and Q4_0 are the two formats with no tensor-core prompt GEMM on this card: their products run on dp4a. Whether
+-Marlin's INT4 kernel can fill that gap, and what blocks it, is [INT4-MARLIN.md](INT4-MARLIN.md).
++## Tesla P100, 16 GB (Pascal, sm_60)
++
++The Tesla P100 is a supported card in Kindi 0.4.0. A Tesla P100 costs $78 to $160. It has 16 GB of HBM2 memory with a
++bandwidth of 732 GB/s. Photo: GP100 chip of a Tesla P100, by Fritzchens Fritz, Wikimedia Commons (CC0).
++
++| item | value |
++|---|---|
++| models | 2B, 4B, 9B, 27B; the 33B on two cards (`kindi use nanbeige-33b`) |
++| variables | `KINDI_CARDS=1`, `KINDI_REPEAT_STOP=1`, `KINDI_MAX_TOKENS=65536` (the installer sets them) |
++| docker | `--memory 14g` |
++| generation, 27B, one card (SXM2, 300 W) | 36.0 tokens/s at 512 tokens, 34.6 at 8K (llama.cpp: 18.7 and 17.7) |
++| generation, 27B, two cards | 39.7 at 512 tokens, 39.0 at 8K |
++| prompt reading, 27B, one card | 167.6 tokens/s at 512 tokens, 159.6 at 8K (llama.cpp: 146.4 and 142.7) |
++| generation, 33B, two cards (PCIe, 200 W) | 21.0 tokens/s at 512 tokens, 19.6 at 8K, 15.7 at 32K, 12.3 at 64K (llama.cpp: 9.6 at 512, 8.9 at 8K) |
++
++- On the same P100, Kindi writes the 27B 1.9 to 2.7 times as fast as llama.cpp (one card, SXM2 box: 1.9; PCIe box: 2.0
++  on one card and 2.5 to 2.7 on two cards).
++- The fp16 prompt path is on by default for sm_60 (`KINDI_P100_FP16_PROMPT=0` turns it off). With it, Kindi reads a
++  prompt 14% (512 tokens) and 12% (8K) faster than llama.cpp on the same card.
++- Two P100 cards (PCIe, 200 W) hold the full 262,144-token context of the 27B, with 8.6 GB free on each card. Kindi reads a prompt of 262,016 tokens at 67.6 tokens/s and writes 15.8 tokens/s at that depth. Two cards also run the 33B.
++- Speculative decoding is off on the P100. On this card, a verify pass over several tokens costs about as much as the
++  same number of single steps, so a draft cannot save time.
++- `kindi verify` passes on one P100 for the 2B, 4B and 27B (token-exact), and on two P100 cards for the 33B.
++- The numbers come from two rented machines (SXM2 with NVLink, and PCIe). `docs/dev/bench-0.4.0/p100.md` has the
++  conditions of each row.
++- `KINDI_CHUNK_Q8` stays off on the P100, and setting it to 1 does not turn it on. The int8 prompt path uses the
++  `dp4a` instruction, which starts at sm_61. The fp16 prompt path above replaces it on sm_60.
++- A user report (Kindi 0.3.0, one P100-PCIE-16GB at 125 W): the 9B fitted 426,752 tokens of context and wrote
++  41.3 tokens/s at that context; two 9B servers on one card gave 65.8 tokens/s in total (1.64 times one server).
++  Report: scuderiapk (GitHub), issue #22.
++
++## Tesla V100S, 32 GB (Volta, sm_70): user report
++
++| item | value |
++|---|---|
++| models | 2B, 27B (Kindi 0.3.0, the stock Docker image, `KINDI_BLOCKING_SYNC=0`, exact head, context 24,576) |
++| generation, 27B | 58.5 tokens/s at a short context, 52.0 at 16K, 48.2 at 24K; 56.6 over 512-token replies |
++| prompt reading, 27B | 282 tokens/s on a 1,732-token prompt |
++| generation, 2B | about 160 to 170 tokens/s at all depths to 16K |
++
++- `kindi verify` passed. The card was capped at 185 W (its default is 250 W).
++- Report: vntgeai (GitHub), issue #25. We did not measure this card ourselves.
++
++## Quadro M5000, 8 GB (Maxwell, sm_52): user report
++
++| item | value |
++|---|---|
++| models | 2B, 4B, 9B, 27B, Nemotron (Kindi 0.4.0, the packs of a K4000 reused without conversion) |
++| generation | 2B 139, 4B 72, 9B 50, 27B 17.8 tokens/s at 512 tokens |
++| prompt reading | 2B 695, 4B 264, 9B 142, 27B 39.0 tokens/s at 512 tokens |
++| context | Nemotron at its full 131,072 tokens; the 27B at 24K to 28K |
++
++- `kindi verify` passed on the 2B, 4B, 9B and 27B.
++- With the NVIDIA 580 driver, set `KINDI_BLOCKING_SYNC=0`: the default (blocking sync) cost 5 to 15% of the write
++  speed there (2B: 117 instead of 137 tokens/s). The 470 driver did not show this.
++- The 580 driver also uses 29 MiB more card memory, so the 27B at 28,672 tokens was fitted down to 27,904.
++- Report: rojecas (GitHub), issue #30. Installers before 0.6.0 showed this card as sm_50 on the 470 driver; it is
++  sm_52.
++
++## NVIDIA CMP 170HX, 40 GB (GA100, sm_80)
++
++The CMP 170HX is a GA100 mining card. The boards that we measured have 40 GB of HBM2e (device id 0x2082, VBIOS
++92.00.6D.00.0A), PCIe gen4 x16 and no limit on the FP32 FMA rate. Other CMP 170HX boards have 8 GB and a slower PCIe
++link. We did not test the 8 GB board. Check `nvidia-smi` before you buy one. Measured bandwidth: 1,821 GB/s (read).
++
++| item | value |
++|---|---|
++| models | 2B, 4B, 9B, 27B (one or two cards), AH-Nanbeige4.3-33B IQ3_XXS (one or two cards) |
++| variables | `KINDI_TC=1`, `KINDI_FD=1`, `KINDI_ATT_TC=1`, `KINDI_TC_TMAX=4` (plus `KINDI_TP=1` for the 2B, 4B and 9B; `KINDI_CARDS=2` for two cards) |
++| generation, 27B, one card | 113.4 tokens/s at 512 tokens, 110.1 at 8K, 92.9 at 32K, 77.2 at 64K (llama.cpp: 106.1, 96.3, 74.1, 56.1) |
++| generation, 27B, two cards | 121.2 at 512 tokens, 118.8 at 8K, 107.8 at 32K, 93.4 at 64K (llama.cpp: 107.3, 97.8, 76.1, 58.2) |
++| generation, 33B, one card | 59.7 at 512 tokens, 55.5 at 8K, 42.0 at 32K, 32.6 at 64K (llama.cpp: 48.5, 45.9, 40.0, 34.3) |
++| generation, 33B, two cards | 64.0 at 512 tokens, 59.1 at 8K, 45.0 at 32K, 35.3 at 64K (llama.cpp: 53.1, 50.2, 43.2, 37.0) |
++| prompt reading, 27B, one card | 1,785 tokens/s at 512 tokens, 1,607 at 8K (llama.cpp: 1,398 and 1,381) |
++
++- On sm_80 cards with 20 GB or more, the decode products use the b2 weight copy. On this card the five-trit decode,
++  not the memory, limited the products.
++- `kindi verify` passes on one and two cards for the 27B and the 33B. On two cards, the 27B ends one prompt at a
++  llama.cpp tie (gap 0.0064 nats).
++
++## GeForce RTX 20, 30, 40 and 50 series
++
++Kindi 0.4.0 supports all four series. The tensor-core path and speculative decoding use cards of compute capability
++8.0 and later (RTX 30, 40 and 50). The RTX 20 series (Turing, sm_75) uses the default engine.
++
++| card | what we measured |
++|---|---|
++| RTX 3080 (190 W) | 27B with DSpine: 115.5 tokens/s at 32K ([DSPINE.md](DSPINE.md)). The same output as without the drafter. Against llama.cpp: see [BENCHMARKS.md](BENCHMARKS.md) |
++| RTX 3060 12 GB | 27B with the 2B draft model: 60.6 tokens/s at 512 tokens, 73.5 at 8K, 66.7 at 24K |
++| other RTX 20, 40 and 50 cards | supported; `kindi verify` passes. We give no speed numbers |
++
++## AH-Nanbeige4.3-33B IQ3_XXS
++
++| item | value |
++|---|---|
++| model | AH-Nanbeige4.3-33B IQ3_XXS (our IQ3_XXS quantization of Nanbeige4.3-33B, made with bartowski's imatrix): AH-Nanbeige4.3-33B-IQ3_XXS.gguf (`kindi use nanbeige-33b`); model card: https://huggingface.co/ahtx/AH-Nanbeige4.3-33B-IQ3_XXS-GGUF |
++| cards | one card with 16 GB or more (for example an RTX 3090), or several cards with about 17 GB in total (measured: 2x RTX 3080, 2x Tesla P100); a Quadro K6000 with layers in host memory |
++| variables | `KINDI_CTX=16384`, `KINDI_REPEAT_STOP=1`, `CUDA_VISIBLE_DEVICES=<the two cards>` |
++| docker | `--memory 10g` |
++| generation | 2x RTX 3080 (190 W): 45.5 tokens/s at a short context, 44.3 at 2K, 40.7 at 8K, 37.0 at 16K |
++| generation | 2x Tesla P100: 21.0 tokens/s at 512 tokens, 19.6 at 8K. Quadro K6000: 3.56 tokens/s at 8K |
++| prompt reading | 1,047 tokens/s at 512 tokens, 1,209 at 16K (2x RTX 3080) |
++
++It is a strong model for coding work, and it can do even better on a slightly faster GPU.
++
++The backend puts the layers in order on the cards. Only the hidden state goes between the cards, so PCIe x1 is
++sufficient. The GGUF file has no MTP head. Prompt lookup is on by default: when the model copies or edits text, it
++writes about 2 times as fast (91.6 against 45.1 tokens/s on two RTX 3080 cards at 8K).
++
++On one Quadro K6000 (12 GB), 13 layers stay in host memory (at a context of 8,448 tokens). The card copies them in
++while it computes, and the CPU computes 55% of the FFN rows of each host layer. Kindi writes 3.9 tokens/s at 480
++tokens and 3.56 at 8,160 tokens, and llama.cpp (the same card, 10 layers on the CPU) writes 2.19 and 1.52.
++
++An agent tool such as opencode can use the 27B and the 33B together, because both run on Kindi's OpenAI-compatible
++server. Use the 27B for fast steps and the 33B for harder coding steps.
++
++## Nemotron 3.5 Lightning 30B-A3B (ternary)
++
++| item | value |
++|---|---|
++| model | Ternary-Nemotron-3.5-Lightning-30B-A3B-GGUF.gguf (`kindi use lightning-30b`): Nota AI's ternary version of NVIDIA Nemotron 3.5 Lightning 30B-A3B, as GGUF by boro64; model card: https://huggingface.co/boro64/Ternary-Nemotron-3.5-Lightning-30B-A3B-GGUF |
++| licence | the weights are not part of Kindi; their licence is OpenMDW 1.1 (https://openmdw.ai/license/1-1/) |
++| cards | one card with 10 GB or more holds the full model. On cards with 6 GB or 8 GB, the least used experts stay in host memory |
++| variables | `KINDI_CTX` (0: the largest context that fits; 60,416 positions on an RTX 3080 10 GB) |
++| RTX 3080 (190 W) | write: 310 tokens/s at 512 tokens, 299 at 8K, 277 at 32K. Read: 4,260 tokens/s at 512, 3,780 at 32K |
++| RTX 3090 (220 W) | write: 341 tokens/s at 512 tokens, 326 at 8K, 295 at 32K. Read: 4,790 tokens/s at 512, 4,010 at 32K |
++| RTX 2060 12 GB | write: 164 tokens/s at 512 tokens, 155 at 8K, 135 at 32K. Read: 1,950 tokens/s at 512, 1,730 at 32K |
++| RTX 2060, 6 GB held back | 60 of 128 experts per layer on the card. Write after a text prompt: 53 tokens/s at 512 tokens, 57 at 32K. Read: 1,415 tokens/s |
++| GTX 1080 8 GB | 95 of 128 experts per layer on the card. Write after a text prompt: 75 tokens/s at 512 tokens, 89 at 8K, 74 at 32K. Read: 745 tokens/s at 512, 536 at 32K |
++| Tesla P100 16 GB | write: 155 tokens/s at 512 tokens, 145 at 8K, 118 at 32K. Read: 654 tokens/s at 512, 605 at 32K |
++| Quadro K6000 | write: 61.9 tokens/s at 512 tokens, 48.3 at 8K, 32.8 at 32K. Read: 206 tokens/s at 512, 192 at 8K |
++
++The model has 52 layers: Mamba-2 layers, mixture-of-experts layers (128 experts, 6 for each token) and attention
++layers. The engine reads the weights from the GGUF file. `kindi convert` writes only a small manifest. The
++products use int8 activations in runs of 32, as llama.cpp does. `kindi verify` compares the output with llama.cpp.
++Where the output is different, verify shows that llama.cpp's top two tokens were almost equal there.
++
++Prompt reuse: the Mamba state cannot go back to an earlier position. So the server keeps a copy of the state at
++the start of the last assistant turn of each prompt. The next turn of the same chat starts from that copy.
++
++The Nemotron 3.5 Lightning backend was started by the work of slavalevski-tech
++([github.com/slavalevski-tech/kindi](https://github.com/slavalevski-tech/kindi)). slavalevski-tech first ran this model on Kindi
++and shared that backend under the Kindi CLA 1.1. The Kindi code is a new implementation. Thank you.
++
++Tool calls use the XML form of the chat template. After a tool result, the model often calls the same tool again.
++llama.cpp does the same with the same file. This is the behaviour of the model.
++
++## AMD Radeon 780M (RDNA3, gfx1103)
++
++The Radeon 780M is the graphics unit of the Ryzen 7 7840HS and Ryzen 9 7940HS. It has no memory of its own and uses the
++memory of the computer (32 GB or more for the 27B). Kindi runs it through ROCm, in the `kindi-rocm` image, with the kernel
++option `amdgpu.cwsr_enable=0`. [AMD.md](AMD.md) gives the settings.
++
++| item | value |
++|---|---|
++| model | Ternary-Bonsai-2-27B, Nemotron or the 2B |
++| generation | 10.6 tokens/s at 512 tokens (27B) |
++| prompt reading | 103.7 tokens/s at 512 tokens (27B) |
++
++## AMD Radeon 840M (RDNA 3.5, gfx1152)
++
++The Radeon 840M is the graphics unit of the Ryzen AI 5 340. It has 4 compute units and uses the memory of the computer.
++ROCm runs it natively (no `HSA_OVERRIDE_GFX_VERSION`). We measured it in a container with 2 GB of host memory: Kindi
++loads the 27B there, because it copies the weights to the card one tensor at a time.
++
++| item | value |
++|---|---|
++| model | Ternary-Bonsai-2 2B, 4B, 9B or 27B |
++| generation | 104.7 (2B), 49.1 (4B), 25.5 (9B), 7.90 (27B) tokens/s at 512 tokens |
++| prompt reading | 265 (2B), 105 (4B), 56 (9B), 30.2 (27B) tokens/s at 512 tokens |
++
++The installer builds the `kindi-rocm7` image (ROCm 7, HIP 7.16) for the 840M.
++
++## AMD Radeon 8060S (Strix Halo, RDNA 3.5, gfx1151)
++
++The Radeon 8060S is the graphics unit of the Ryzen AI MAX+ 395. It has 40 compute units and uses the memory of the
++computer (256-bit LPDDR5X, measured read 240 GB/s). ROCm runs it natively. The installer builds the `kindi-rocm7`
++image for it.
++
++| item | value |
++|---|---|
++| model | Ternary-Bonsai-2 2B, 4B, 9B or 27B |
++| generation | 260.0 (2B), 143.2 (4B), 88.8 (9B), 30.59 (27B) tokens/s at 512 tokens (llama.cpp: 236.1, 128.6, 86.0, 28.31) |
++| prompt reading | 3,985 (2B), 1,952 (4B), 1,174 (9B), 375 (27B) tokens/s at 512 tokens (llama.cpp: 3,153, 1,642, 746, 301) |
++
++- Kindi writes and reads faster than llama.cpp for all four models, at 512 and 8K tokens.
++- All four models use the plan engine. Kindi waits for the unit in a loop (`KINDI_BLOCKING_SYNC=1` keeps the blocking
++  wait).
++- The AH-Nanbeige4.3-33B backend of Kindi needs CUDA. It does not run on AMD graphics.
+ 
+ ## CPU (x86-64 with AVX2)
+ 
+ | item | value |
+ |---|---|
+ | models | 2B, 4B or 9B |
+ | variables | `KINDI_DEVICE=cpu`, `OMP_NUM_THREADS=<cores of one socket>`, `OMP_PROC_BIND=close`, `OMP_PLACES=cores` |
+ 
+ - The CPU engine needs gcc with OpenMP. It builds `libkcpu.so` at the first start (`KINDI_CPU_CACHE`).
+-- `kindi serve` (the OpenAI-compatible server) is the only command that needs `fastapi` and `uvicorn`; chat, verify,
+-  bench and convert run without them. `bash setup-server.sh` makes that venv: `~/.kindi/server-venv`, built with
+-  `--system-site-packages` so it uses the numpy the system already has, with fastapi and uvicorn in it. It needs no
+-  root and no `--break-system-packages`, it is safe to run again, and it prints the command to start the server.
+-- `kindi bench-spec FILE` measures the speculative decode path on a real text file: draft acceptance and the
+-  decode rate against plain greedy, with prefill cancelled out. Acceptance belongs to the window, not the file -
+-  seven files read 0.36-0.82 at one prompt length - so quote the flags and the cuts with the number. `kindi bench`
+-  is the wrong command here: it needs a GPU.
+-- `kindi spec-check` tests the same pass where the server uses it: an accepted draft stopped on by token id and by stop
+-  string, stopped one token later, every draft rejected, and one request through the server's own loop with the pass
+-  off and on. Each case must end with the recurrent state and the token history where a single step would leave them.
+-  It needs no pack (it builds the synthetic fixture); `kindi --pack DIR spec-check` runs it on a real one. The serving
+-  pass is off by default: `KINDI_CPU_SPEC=1` turns it on for greedy requests, and it is skipped for a request whose
+-  thinking budget can close the thinking mid-stream. Measured through the server it is 0.93-1.02x at 269-273-token
+-  prompts and 1.26-1.37x at 65-token ones, so it stays off for agent-length traffic.
+-- Finer int8 activation scaling does not rescue the int8 path. On the same 48 prompts and 7,680 decisions, per-64 and
+-  per-32 groups move the logit drift by 12% and the divergence count by nothing (13, 12 and 16 of 48 prompts), because the
+-  step is a group maximum and barely shrinks with the group; a calibrated per-channel scale is 6.5x worse, because one grid
+-  per column cannot follow the token. `docs/CPU-PERF-2026.md` has the measurements, and `KINDI_CPU_Q8G` and
+-  `KINDI_CPU_Q8C` select the schemes.
+-- `kindi verify-tier` checks that the kernel tiers (scalar C, AVX2, int8 activations) compute the same thing, and
+-  reports what each costs. The engine runs the same gate at load and picks the fastest tier that is bit-exact, so
+-  `KINDI_CPU_TIER` is only needed to force one. On Windows the same file is built as `kcpu.dll` with MSVC (see
+-  `kindi/cbuild.py`); tiers agree within a build, and greedy output agrees across gcc and MSVC builds.
+-- `kindi moe-check` compares the Mixture-of-experts FFN against a NumPy implementation on a synthetic pack, and with
+-  `--paged` measures resident against paged experts on both staging paths: rebuilding the pair codes from the trits,
+-  and the memcpy a `kindi convert --paircodes` pack allows. All of them must produce the resident tokens. A float
+-  checkpoint becomes a pack with `kindi qat-pack` and is measured with `kindi drift`; see `docs/QAT-CONVERSION.md`.
+ - The output is token-exact with llama.cpp.
+-- Size `OMP_NUM_THREADS` to the **physical** cores, not the logical ones. A token is roughly 425 barriers, and a
+-  barrier costs under a microsecond at 4 and at 8 threads on this host, but milliseconds at 16, which is the point
+-  where a virtualised CPU (WSL2, a VM) can no longer co-schedule every vCPU on a physical core. More threads than
+-  that is slower, not faster: 16 threads measured 0.24 tokens/s against 25 at 8.
+-- The CPU profiler: `kc_get_times(double*)` and `kc_reset_times()` in `kcpu.c` report the seconds per stage
+-  (0 embed, 1 norm+fold, 2 gemv, 3 gdn-other, 4 attn-other, 5 ffn-other, 6 head) since the last reset. The gemv is
+-  about 90% of a token, so it is the only stage worth optimising.
+-- **Throw away the first run after a rebuild.** Run-to-run spread is about 12% and the first run is roughly 30%
+-  slower than the third (17.0 and 19.6 cold against 23.6, 26.2 and 29.2 warm for the same binaries). Take three or
+-  more medians, and never compare a cold run to a warm figure.
+-- The engine is **issue-bound, not memory-bound**. The GEMV runs at the same 18-19 GB/s whether its weights fit in
+-  32 MB of cache or stream from DRAM (26 GB/s of streaming read is achievable), and per core it converts 3.2 MACs per
+-  cycle. Cache and bandwidth work therefore buys nothing: the pair table's 32 KB of L1 thrash, pinned away entirely,
+-  costs 0%. To go faster, remove instructions per weight word. Thread binding measured a wash here, so leave
+-  `OMP_PROC_BIND=close` alone rather than tuning it. Roadmap and the twenty triaged techniques:
+-  `docs/CPU-PERF-2026.md`.
+-- The two-token kernel confirms the diagnosis from the other side, and says what is *not* the lever. 8 to 16
+-  independent accumulator chains changes nothing at any working set, opening a second group window is neutral, and 4
+-  chains instead of 8 is 5% faster at every size - so the chain-count axis is flat to negative and the kernel is not
+-  ILP-bound. Its cache-resident rate is 13.8 GB/s of weight stream against 14.3 GB/s at 432 MB, so residency buys it
+-  nothing either. Fewer permutes per weight word is the only lever left
+-  (`docs/CPU-PERF-2026.md#the-cache-resident-shortfall-is-not-ilp-measured`).
+-- `perf` is not installed on this WSL image and needs root. `~/kt/perf/gb.c` reads the PMU through
+-  `perf_event_open` instead, one event set per thread, and is how to re-measure the GEMV (working-set sweep, table
+-  pinning, prefetch on/off, binding).
+-- A kernel change needs an interleaved A/B, not two runs: build both variants with distinct symbol suffixes, load
+-  both into one process, and alternate them, reversing the order every rep. Five extra instructions per weight word
+-  measured 0.55-0.63x, while pinning the whole pair table into 2 KB of L1 measured 1.09x and inside the noise. Also
+-  check that `unattended-upgrades` is not running - it cost one run in this project its numbers.

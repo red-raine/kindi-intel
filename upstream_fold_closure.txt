@@ -1,0 +1,70 @@
+= upstream-fold closure for kindi/
+upstream/main kindi/ entries: 96
+branch HEAD kindi/ entries: 67
+branch staged kindi/ entries: 113
+branch real set (HEAD union staged, deduped): 113
+
+upstream/main basenames NOT in branch real set: 0
+
+branch-only basenames (in branch real set, not in upstream/main): 17
+  branch-only archs.py
+  branch-only autotune.py
+  branch-only benchspec.py
+  branch-only cbuild.py
+  branch-only drift.py
+  branch-only gsq.py
+  branch-only moeconv.py
+  branch-only packio.py
+  branch-only ptload.py
+  branch-only quant.py
+  branch-only rco.py
+  branch-only recipes.py
+  branch-only refit.py
+  branch-only rope.py
+  branch-only speccheck.py
+  branch-only synthpack.py
+  branch-only tiers.py
+
+in both: 96
+in_both id matches: 62
+in_both id mismatches: 34
+--- mismatches ---
+   COMMIT HEAD+staged= 258aea9bd9d8a7e5f3779f254b55a2a333c2e5c3 upstream= 6828f88dcb0e88b8cd738ad6044ce74d7a9a13c8
+   __init__.py HEAD+staged= 031499df2ef763a8687f4bd44d3c7ccdec46b05c upstream= 3764bdb8473ff05e2117613a7a12fe14477babe3
+   __main__.py HEAD+staged= d61dd17d1d3f7149ae04c53ebb160f547f064ec7 upstream= 265e5fcd1df17e05411c5459100134eb93bc70ae
+   bench.py HEAD+staged= db3b60e6f89bacbf70ebbed27f0d99537ed36c15 upstream= 8623374f6a7ffa6c37e7877ec1001f5c1f5429d4
+   cache.py HEAD+staged= aedbf9318a7e62ffa270b6e06a91e31fa069d2c6 upstream= bdd4da8fbeaf400455d1b7936dcdce7429bdeb60
+   catalog.py HEAD+staged= 1efeb6f33c15baddcd48e1d070987a195a2502f7 upstream= 6f581a5b134cd9a022dcd48bfa5c310ce357bd68
+   chunk.py HEAD+staged= 1e6d5b27e67e5894e42dd9663a8ed523301fa594 upstream= 90dbc832ca4e375404c4507eab844951bef3b345
+   chunk1.py HEAD+staged= e70d0eb29a0da6c5d7665f294f745e8140249f9d upstream= 8ae23340c28c27ab300bcad3ded6fd27340c7208
+   cluster.py HEAD+staged= 3f981b4dd8001ac154c6be3267f258156991abde upstream= 416813cc6d5956a1204961b109b4c7516bcfa166
+   config.py HEAD+staged= 7e69e97c3f0dab63c279491bd29dc2d942c3960d upstream= 657f9db9287299ff16b6adce39032ddf89f52e35
+   convert.py HEAD+staged= 03f07e4e913d37358b210c7745f5ee3c3065a9c9 upstream= 1b92576167c56157f7d147f31fd3b9c13b19c14e
+   cpu.py HEAD+staged= 0e23c28fc2536a5337149975870c6669e3cd4589 upstream= 2fd0fc705051d2e4bcf7223ccc82fe15173d56cf
+   engine.py HEAD+staged= ac2ba8d48096c89b17ac7510bac03cbde3358895 upstream= 3cecffc007d86ebea4ccb0d87b5bcc29c82d2c1c
+   gemma4.cu HEAD+staged= 7068eceafbdbb0a807e3afb63faeb6a6cd1af8cf upstream= dde48b624dee8f7c2f7b125585d0279ff958367d
+   gemma4_chat.py HEAD+staged= dbffdb62ed7cc8df6f0938b941089859589a8c0a upstream= 17e3e9dc6935fd9f50dcef9ee997a54f15fb4257
+   gguf.py HEAD+staged= 6c79b7f22be4792f9411b6f2ee1c633ead0e545b upstream= bd50987b673af48d2432ec058283d9226461f83e
+   hostram.py HEAD+staged= 2a5e7fd6dbb2e6087ed524391b60fd37602d6602 upstream= fd97331bcaa4620c21ad30e240f2fd00ee8a0cf4
+   kcpu.c HEAD+staged= b47181e111240ecffc78328d49a23ceecc8ed220 upstream= 008939d992fd11b2ca1323341932aebe36b67513
+   kindi.cu HEAD+staged= 5635398102fd005240ae523046d8d1024ef37f6d upstream= d2425fa5b64b7ce23edaa27c09da84ee01276ef9
+   layout.py HEAD+staged= 89163fe51aacaf52b2442a0336bc43d90e5a25d8 upstream= 315db6f4c298959c4d2aff45d40b8e6aff8f0168
+   moe.py HEAD+staged= dadb5467d5cb23e61624a354ee2f5ff7484029f2 upstream= 12b0f0ba455c97c3cdfa9c87c7039fc85eb266ac
+   reference-27b.json HEAD+staged= 713cf4af99d32ced63f4492035b5600f2d5c01dd upstream= 8945e4dd196387b7511dfdb116b2fac21aaff23f
+   reference-4b.json HEAD+staged= eb9f92867abdb2b880c11e11db62a89704b15ae9 upstream= 46f6c55fdaa9d40a3d21c8ab531242fce99caa84
+   sampling.py HEAD+staged= 98afe3a9ef385a728399093d87d43891609df614 upstream= d9af15d0cc2dccf79a8723cffc59299293d74de8
+   sched.py HEAD+staged= d99818b2560e97ab5ce9b8f6887e395e299c194e upstream= 3745dd3c3d9d1dd9f8dcdaf003807da7b07c4758
+   server.py HEAD+staged= c53c4cf3e5865fbefa9cd1bd62fd13637b6ef06c upstream= 85cb94e920422508f52d8b9a235c80352b764350
+   spec.cu HEAD+staged= 1e908c3faf5f8e4052ab1acf543e09ee5dc4c016 upstream= 79cf17d7b640b29dd05751b8a5d0e194665fd1dc
+   spec.py HEAD+staged= 41a6288fea7738041e075ac3249553aab40aab8d upstream= ddc408b7bfb2738f0c1699420d73d40799e6ce56
+   tc.cu HEAD+staged= dba0dad43c83c048cf07bec926a100036bfcab83 upstream= 2f50ad27a1d84519d632e39dfdc9a234dbcd59ba
+   tc.py HEAD+staged= 4ed7af0d77075e2cc8147e898acc8a030f87ea11 upstream= 55ce31b60f778068707d7ba4ef371b2758559146
+   tcf.cu HEAD+staged= f805680efddfb37aa18837b2b18a473470d78d5b upstream= 5d3926ec2b5a206ef7fc0f2be9b38b714d872191
+   tokenizer.py HEAD+staged= 026029c7745604b7fb9a8e4c44fd4417e66ccc72 upstream= 83a4fcfb2a75bac276b1d062344af46a5a983065
+   tp.py HEAD+staged= ef61f7e45be94447cf3c93cca609d1ea2804079e upstream= 14fd5355c2a8a6ad1088a8d82e1dfcd851373417
+   verify.py HEAD+staged= 401fc0ba6b4a3612926db63bb26f8172f20353db upstream= 51878c32c3a3eb71a93381c23b45c91ffb5d47e2
+
+= verdict =
+NOT_CLOSED: some in_both kindi/ basenames differ by object id from upstream/main
+CLOSED: every upstream/main kindi/ basename is in the branch real set, every in_both one matches upstream/main by object id
+branch-only kindi/ basenames: 17

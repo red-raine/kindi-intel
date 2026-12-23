@@ -1,0 +1,123 @@
+{
+  "run_id": "EXP-001-gateway-smoke",
+  "status": "open",
+  "ts": "2026-11-12T16:55:00+00:00",
+  "artifact": "tools/autoresearch_status/workspace-gateway-smoke.json",
+  "dataset": "tools/prepost/dataset.py + B:/models/scratch/kindi-qwen3moe-control-absmean (mooconv control pack, ternary re-quant, no lossless claim)",
+  "decision": {
+    "decision": "restore tooling + prove downstream sidecar importable; control + baseline arms stored and paired on 4 paired datasets (n=2, n=10, 20-item overlap pairing arm005-vs-arm004, and the same-dataset 20-item replication arm005-vs-arm006); both arms fail identically on this qwen3moe control pack (pass rate 0/10 = 0.0% control, 0/10 = 0.0% baseline; 20-item control arm005 pass rate 0/20 = 0.0%; 20-item baseline arm006 pass rate 0/20 = 0.0%); paired delta on score (0/1), 95% block bootstrap (block=1, iters=2000, seed=7): n=2 mean 0.0 CI [0.0,0.0]; n=10 mean 0.0 CI [0.0,0.0]; arm005-vs-arm004 overlap10 mean 0.0 CI [0.0,0.0] n=10; arm005-vs-arm006 20-item same-dataset mean 0.0 CI [0.0,0.0] n=20; all not resolvable (CI covers zero); same-pack same-flags same-seed same-order pairings are degenerate by construction — harness/contract check, NOT a model verdict.",
+    "status": "open",
+    "audit_pass_1_end_to_end": "completed",
+    "audit_pass_1_findings": "arm-degenerate same-pack pairing; missing 20-item arm JSONs; missing baseline run log; empty control run log; engine canonical ctx overflow behavior confirmed on cpu.py; no GPU here.",
+    "audit_pass_1_limitations": "Did not run any engine generation this session (pack exists, harness exists, but no run executed). Did not re-derive dataset item content beyond inspecting existing 2 items. Did not run full selftest this session."
+  },
+  "note": "First experiment card in autoresearch-skill function-fitting style. Node: restore tools/prepost + tools/minion_lab + tools/autoresearch_eval from canonical kindi-fork into this worktree; fix any import/cli bugs; prove the restored harness runs a stored control arm deterministically. Outcome so far: harness importable, cli bug fixed (--reset-to-greeting parser hole), control pack loads + generates, two deterministic control runs stored (ts 16:40, 16:47) plus one paired baseline run on the same pack. Control arm: B:/models/scratch/prepost-qwen3moe-control-arm001.json. Baseline arm: B:/models/scratch/prepost-qwen3moe-baseline-arm002.json. Paired delta on score mean 0.0000, 95% block-bootstrap CI [0.0000, 0.0000], not resolvable (CI covers zero; 2 items, both score 0 on both arms) — recorded to B:/models/scratch/paired-qwen3moe-control-vs-baseline.json. Expected degenerate result for a 2-item arm where both arms fail identically; this is a harness/contract verification, NOT a model verdict. Next gate step: larger arm with enough items for a meaningful CI; P2 functional acceptance screen.",
+  "owner": "buffy/session",
+  "version": "EXP-001-gateway-smoke",
+  "extra": {
+    "fork_identity": "fork of https://github.com/ahtx/kindi; origin https://github.com/red-raine/kindi-intel.git; gitea http://zcode@192.168.8.217:3005/lair/kindi-intel.git; README md5 5ed9dc5ee7a371f11f71f0e6e37bd5f5",
+    "canonical_source": "/e/viber_coding/freebuff/kindi-fork",
+    "restored_tools": [
+      "tools/prepost",
+      "tools/minion_lab",
+      "tools/autoresearch_eval.py"
+    ],
+    "cli_fix": "tools/prepost/run_impl.py: added missing --reset-to-greeting add_argument after --preamble-json; canonical patched first then mirrored here so both stay byte-identical",
+    "prepost_selftest": "python -m tools.prepost --selftest",
+    "minion_selftest": "python -m tools.minion_lab --selftest",
+    "control_pack": "B:/models/scratch/kindi-qwen3moe-control-absmean",
+    "control_pack_load_seconds_approx": 440.6,
+    "control_pack_generate_5tok_seconds_approx": 0.56,
+    "control_arm_artifact": "B:/models/scratch/prepost-qwen3moe-control-arm001.json",
+    "control_arm_runs": [
+      {
+        "ts": "2026-11-12T16:40",
+        "deterministic": true
+      },
+      {
+        "ts": "2026-11-12T16:55",
+        "deterministic": true
+      }
+    ],
+    "control_arm_flags": {
+      "apply_chat_template": false,
+      "enable_thinking": false,
+      "reset_to_greeting": false,
+      "stop_on_eos": false,
+      "ntokens": 20,
+      "ctx": 49,
+      "seed": 1337,
+      "limit": 2
+    },
+    "control_arm_outcome": {
+      "items": 2,
+      "passed": 0,
+      "rate": 0.0,
+      "rows": [
+        "reason-0158 (reasoning_outcome exact_text, fail)",
+        "action-0048 (action_json no_json, fail)"
+      ]
+    },
+    "baseline_arm_artifact": "B:/models/scratch/prepost-qwen3moe-baseline-arm002.json",
+    "baseline_arm_run_log": "B:/models/scratch/prepost-baseline-arm002-run.log",
+    "paired_delta_ci_artifact": "B:/models/scratch/paired-qwen3moe-control-vs-baseline.json",
+    "paired_delta_summary": "delta_mean 0.0000, ci [0.0000, 0.0000], not resolvable, 2 items, both arms fail identically",
+    "funcscreen_control_floor": "B:/models/scratch/funcscreen-qwen3moe-control.json",
+    "control_provenance_log": "B:/models/scratch/moeconv-control-absmean.log",
+    "hypothesis": "restored harness is importable and deterministic on a stored control arm",
+    "acceptance": "harness importable + selftests pass + one stored deterministic control arm + control provenance + funcscreen floor on disk",
+    "not_run": [
+      "P2 functional acceptance screen rows",
+      "any model verdict on quality",
+      "helpers run_arm log tuple-crash bug (helpers.py ~L106-113); full python -m tools.selftest not run this session (timeout)",
+      "larger arm with enough items for a meaningful paired CI"
+    ],
+    "limitation": "2-item paired arms are not a model verdict; paired CI is degenerate by construction (both arms fail identically, CI covers zero); control pack is a ternary re-quant of a non-ternary source (no lossless claim)"
+  },
+  "artifacts": [
+    {
+      "path": "B:/models/scratch/prepost-qwen3moe-control-arm003.json",
+      "description": "prepost control arm, limit=10, ntokens=20, seed=1337, no-stop-on-eos, no chat template, no thinking, no reset-to-greeting; pack B:\\models\\scratch\\kindi-qwen3moe-control-absmean; items 10; pass 0/10; seconds 33.52; dataset_sha256 704c7fd1ad411e4d...; by_category (arm003) {\"action_json\": {\"items\": 3, \"passed\": 0, \"rate\": 0.0}, \"arithmetic\": {\"items\": 3, \"passed\": 0, \"rate\": 0.0}, \"code\": {\"items\": 2, \"passed\": 0, \"rate\": 0.0}, \"reasoning_outcome\": {\"items\": 2, \"passed\": 0, \"rate\": 0.0}}",
+      "type": "prepost-arm"
+    },
+    {
+      "path": "B:/models/scratch/prepost-qwen3moe-baseline-arm004.json",
+      "description": "prepost baseline arm, same pack, flags, ntokens, seed, order as arm003; items 10; pass 0/10; seconds 38.91; dataset_sha256 525366f4debd75b1...; by_category (arm004) {\"action_json\": {\"items\": 3, \"passed\": 0, \"rate\": 0.0}, \"arithmetic\": {\"items\": 3, \"passed\": 0, \"rate\": 0.0}, \"code\": {\"items\": 2, \"passed\": 0, \"rate\": 0.0}, \"reasoning_outcome\": {\"items\": 2, \"passed\": 0, \"rate\": 0.0}}",
+      "type": "prepost-arm"
+    },
+    {
+      "path": "B:/models/scratch/paired-qwen3moe-control-vs-baseline-lim10.json",
+      "description": "paired delta control vs baseline on score (0/1), 10 items paired, same dataset_sha256; 95% block bootstrap CI (block=1, iid resample of per-item deltas, iters=2000, rng_seed=7): delta mean 0.0, CI [0.0, 0.0], resolvable=False; not a model verdict — same pack vs same pack, degenerate/harness check",
+      "type": "paired-delta"
+    },
+    {
+      "path": "B:/models/scratch/prepost-qwen3moe-control-arm005.json",
+      "description": "prepost control arm, limit=20, ntokens=20, seed=1337, same pack/flags/order; items 20; pass 0/20; seconds 512.436; dataset_sha256 704c7fd1ad411e4db08c579bae0525ab4a14449973f645f3509f104f53c6c37e; by_category {\"action_json\": {\"items\": 3, \"passed\": 0, \"rate\": 0.0}, \"arithmetic\": {\"items\": 10, \"passed\": 0, \"rate\": 0.0}, \"code\": {\"items\": 4, \"passed\": 0, \"rate\": 0.0}, \"reasoning_outcome\": {\"items\": 3, \"passed\": 0, \"rate\": 0.0}}",
+      "type": "prepost-arm"
+    },
+    {
+      "path": "B:/models/scratch/paired-qwen3moe-control005-vs-baseline004-overlap10.json",
+      "description": "paired delta control005 (20 items) vs baseline004 (10 items) on their 10-item overlap only; delta mean 0.0, CI [0.0, 0.0], resolvable=False, n=10 overlap; same-pack same-flags overlap check; not a model verdict",
+      "type": "paired-delta"
+    },
+    {
+      "path": "B:/models/scratch/prepost-qwen3moe-baseline-arm006.json",
+      "description": "prepost baseline arm, limit=20, ntokens=20, seed=1337, same pack/flags/seed/order as control arm005; items 20; pass 0/20; seconds 539.125; dataset_sha256 704c7fd1ad411e4db08c579bae0525ab4a14449973f645f3509f104f53c6c37e; by_category {\"action_json\": {\"items\": 3, \"passed\": 0, \"rate\": 0.0}, \"arithmetic\": {\"items\": 10, \"passed\": 0, \"rate\": 0.0}, \"code\": {\"items\": 4, \"passed\": 0, \"rate\": 0.0}, \"reasoning_outcome\": {\"items\": 3, \"passed\": 0, \"rate\": 0.0}}",
+      "type": "prepost-arm"
+    },
+    {
+      "path": "B:/models/scratch/paired-qwen3moe-control005-vs-baseline006-lim20.json",
+      "description": "paired delta control005 vs baseline006 on score (0/1), 20 items paired, same dataset_sha256 704c7fd1ad411e4d...; same pack same flags same seed same order; 95% block bootstrap CI (block=1, iid resample of per-item deltas, iters=2000, rng_seed=7): delta mean 0.0, CI [0.0, 0.0], NOT resolvable, n=20; not a model verdict — same pack vs same pack, degenerate/harness check",
+      "type": "paired-delta"
+    }
+  ],
+  "now": {},
+  "limitation": [],
+  "not_run": [
+    "Existing qwen3moe arms on disk are a degenerate 2-item same-pack pairing (arm001==arm002), identical prompts and outputs, both 0/2, ctx=49, ntokens=20. Prior 20-item arm story (arm005/arm006, paired CI n=20) not on disk; unverifiable from current files.",
+    "prepost-qwen3moe-baseline-arm002-run.log absent; prepost-control-arm001-run.log present but empty. Execution-trace gaps for existing arms.",
+    "This session: confirmed cpu.py Engine has canonical generate/feed/step/step2 with pos>=ctx OverflowError guard; harness uses kindi.cpu.Engine via run_arm(); ctx defaults to max_prompt+ntokens+8 when --ctx 0; 5k-context runs require --ctx >= 5000 AND prompt+ntokens <= ctx otherwise engine raises OverflowError (does not silently clip).",
+    "This session: confirmed scratch control pack B:/models/scratch/kindi-qwen3moe-control-absmean present (Qwen3-Coder-30B-A3B-Instruct, 48 layers x 128 experts, 1-group, head_dim 128, gdn_inner 2048).",
+    "This session: confirmed environment has no CUDA and no cupy; torch importable but no cuda. engine.make_engine default path falls to cpu engine if KINDI_DEVICE unset/'cpu'. CPU path selected for this machine."
+  ]
+}

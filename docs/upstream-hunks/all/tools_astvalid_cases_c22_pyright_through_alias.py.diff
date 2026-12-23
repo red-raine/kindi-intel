@@ -1,0 +1,14 @@
+diff --git a/tools/astvalid/cases/c22_pyright_through_alias.py b/tools/astvalid/cases/c22_pyright_through_alias.py
+deleted file mode 100644
+index a3aa8c5..0000000
+--- a/tools/astvalid/cases/c22_pyright_through_alias.py
++++ /dev/null
+@@ -1,8 +0,0 @@
+-"""pyright sees the attribute's declared type; the alias makes the finding reach both names."""
+-class Counter:
+-    count: int
+-
+-
+-counter = Counter()
+-alias = counter.count
+-counter.count = "many"

@@ -75,3 +75,40 @@
 - [ ] Intel GPU/NPU/OpenVINO comparison plan (nyx/sol)
 - [ ] Sol B50 XPU test when environment ready
 - [ ] nyx backend routing matrix (CPU/NPU/iGPU/K6000) by measured workload fit
+
+
+## Merge-friendliness, wiki & refactor planning (2026-11-15)
+- [x] Authored merge/refactor strategy: `docs/MERGE-AND-REFACTOR-STRATEGY.md` (preserve `kindi` naming/API, per-hunk capability-preserving reconcile, no mass-rename/no whole-repo rewrite)
+- [x] Created wiki: `docs/wiki/README.md`, `docs/wiki/codebase-inventory.md` (file-by-file grouped inventory + C/Rust/Python triage notes)
+- [x] Probed lyre (`zcoder@lyre`, N100 AVX2, Docker 29.6.2 OK) and inventoried `B:\datasets` candidates: `docs/env-and-dataset-findings-2026-11-15.md`
+- [x] Phase 0 hunk triage & experiment plan doc: `docs/phase0-triage-and-experiment-plan-2026-11-15.md`
+- [x] `kindi/cache.py` 17-hunk provisional intent signoff doc: `docs/cache-hunk-signoff-2026-11-15.md` (spec APIs preserved; runtime/token-identical/parking/turn-resume verification still open)
+- [x] Initial core hunk matrices for `spec/cpu/engine/convert/server/moe`: `docs/phase0-core-hunk-matrices-2026-11-15.md` (risk-ordered REJECT/ADAPT/DEFER guidance + gates)
+- [x] Intel GPU inference research & plan deltas (ZLUDA experimental/deprioritized; prefer OpenVINO GenAI Toolkit/API for Core Ultra iGPU/NPU; spec strategies/gates): `docs/intel-gpu-openvino-zluda-research-2026.md`
+- [x] Planning-only hashed sample manifest from B:\datasets candidates: `docs/dataset-manifests/onpolicy-candidates-sample-2026-11-15.json` (no tokenization/runtime claims)
+- [x] Dataset/training-source research (HF Ujjwal-Tyagi collections + local coding/tool-call inventory) and gated usage plan: `docs/dataset-and-training-sources-2026-11-15.md`
+- [x] Added ASTRA-SFT-1k (Emperorizzis, Apache-2.0, agentic/MCP tool-use trajectories) to dataset source plan: `docs/dataset-and-training-sources-2026-11-15.md`
+- [x] Added HF corpora UltraData-SFT-2605, Superior-Reasoning-SFT-gpt-oss-120b, KodCode-V1-SFT-R1 (CC-BY-NC-4.0), opc-sft-stage2 to source plan; synthesized Bonsai/DSpark/MTP drafter ecosystem in `docs/speculative-drafter-ecosystem-research-2026-11-15.md` (on-policy/target-specific, cost-vs-acceptance, runtime-format constraints)
+- [x] Added Qwen/QwQ per-target draft example (`tugstugi/Qwen2.5-Coder-0.5B-QwQ-draft`) to spec-drafter research; plans emphasize per-model drafter pairing + tokenizer/template/runtime compatibility gates
+
+- [ ] Finish `kindi/cache.py` line-by-line 17-hunk intent signoff vs `docs/upstream-hunks/kindi_cache.py.diff` (keep fork `Runner.spec_*`/spec-log APIs) + selftest
+- [ ] Per-hunk accept/adapt/reject matrices + minimal slices for `kindi/spec.py`, `kindi/cpu.py`, `kindi/engine.py`, `kindi/convert.py`, `kindi/server.py` with gates
+- [ ] Dependency/flag wiring inventory for staged `mtp`/`dspine`/`moe_cpu`/`spm`/CUDA assets (CPU-import-safe, default-off)
+- [ ] Build hashed on-policy eval manifests from `B:\datasets` (e.g. `trace-miner/rsi-candidates-20261021.jsonl`, `mini-minion/gauntlet_2k.jsonl`, replays/stage subsets) when model runtime available
+- [ ] Lyre Docker reproducible test harness (pinned image, mounted repo/packs/datasets, recorded env/commit/threads) — docker-only
+- [ ] Token-identical + specbench paired baselines (95% block-bootstrap CI, same tokens/order, token counts/corpus stated) for 80% n-gram spec target
+- [ ] OpenVINO GenAI (Toolkit/GenAI, not model runner) prototype on i9 Ultra with correctness parity gates
+- [ ] TokenSkipping (10.1145/3787330.3787361) independent flag A/B gate
+- [ ] Any C/Rust port requires mini-spec (interface, parity tests, perf target, build matrix, rollback) before implementation
+
+- [x] `@@`-level REJECT/ADAPT/DEFER annotations for `kindi/spec.py` (41) and `kindi/cpu.py` (9): `docs/phase0-spec-cpu-hunk-annotations-2026-11-15.md` (default REJECT/DEFER, keep fork contracts).
+- [x] 2026 spec-decoding research pass (Draft-OPD/on-policy distillation, adaptive draft/verification, acceptance-aware objectives, ngram/prompt-lookup CPU/agent findings) folded into planning.
+- [x] Authored `docs/phase0-convert-server-hunk-annotations-2026-11-15.md`, `docs/staged-assets-inventory-2026-11-15.md`, `docs/specbench-and-harness-protocol-2026-11-15.md`.
+- [x] Executed & expanded CPU n-gram spec baselines (spec-check PASS; 7 bench-spec runs across bonsai-1.7b/2b-v2, README/spec.py/cache.py/toolhelper, offsets 0/1000/2000; 320/498 drafts accepted overall ~0.643 [0.601,0.685], 36/36 token-identical; net speed 0.669x–1.422x, highly slice-dependent): `docs/experiments/spec-ngram-cpu-bonsai2b-2026-11-15.md`.
+- [x] Built deterministic CPU specbench harness `tools/specbench_cpu_harness.py` (manifest windows, per-window metrics, paired bootstrap 95% CIs, JSON) and executed 12-window CI runs: spec.py 107/185 acc 0.578 [0.474,0.706] agg 1.255x speed CI>1.0; README 120/187 acc 0.642 [0.532,0.749] agg 1.233x speed CI crosses 1.0 (`docs/experiments/spec-ngram-cpu-bonsai2b-2026-11-15.md`, `B:/models/scratch/specbench-harness-2b-*.json`).
+- [x] Ferro (paragontasx/ferro) researched for Lyre/N100: GGUF+iGPU OpenCL engine (not a drop-in for kindi packs) with applicable ideas (split-K, prefix cache, parking, exactness/bench discipline). Findings/plan: `docs/research-ferro-lyre-inference-2026-11-15.md`. Lyre has `/dev/dri` but OpenCL ICD/platforms currently unavailable (clGetPlatformIDs=-1001); probe container started.
+- [x] Additional deterministic harness runs (token-identical): 2b-v2 `kindi/cache.py` 8w acc 0.605 agg 0.962x; bonsai-1.7b README 8w acc 0.443 agg 0.821x; **Lyre docker (N100, OMP=4)** bonsai-1.7b `kindi/spec.py` 8w acc 0.579 agg 0.987x (`zcoder@lyre:~/kindi-bench/out/lyre-bonsai17b-specpy-w8.json`).
+- [x] Lookup probe (CLI path, small N): `KINDI_SPEC_NGRAM=lookup` 2 prompts identical, 7/14 acc, 1.095x — not harness-comparable.
+- [ ] `@@`-level annotations for `kindi/convert.py` and `kindi/server.py` (identify low-risk guardable slices).
+
+- [x] Prepared lyre (N100, `zcoder@lyre`) bench workspace: synced repo subset + `bonsai-1.7b` pack, cached `python:3.12-slim`; venv created (numpy install pending/timed out). Docker-only benchmark run pending deps-in-container/runtime.

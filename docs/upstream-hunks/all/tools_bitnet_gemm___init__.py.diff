@@ -1,0 +1,7 @@
+diff --git a/tools/bitnet_gemm/__init__.py b/tools/bitnet_gemm/__init__.py
+deleted file mode 100644
+index 6bc72a9..0000000
+--- a/tools/bitnet_gemm/__init__.py
++++ /dev/null
+@@ -1 +0,0 @@
+-"""2-bit ternary GEMM: packed weights, unpacked in registers, and the host reference that proves it."""

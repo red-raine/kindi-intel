@@ -1,0 +1,1118 @@
+{
+  "created": "2026-11-15",
+  "purpose": "planning-only hashed sample manifest for on-policy/spec-eval candidate sources (no tokenization, no runtime claims)",
+  "notes": [
+    "Samples are hash-ordered prefixes from an initial scan pool; full-corpus manifests and token counts require model/tokenizer and full pass.",
+    "Use deterministic splits and record tokenizer/template/decoding for any experiment; pair runs same tokens/order."
+  ],
+  "sources": [
+    {
+      "file": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+      "total_seen_pool": 1499,
+      "sampled": 20,
+      "samples": [
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 1490,
+          "hash": "002597ff386906a9",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 294
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 1403,
+          "hash": "002a752da97d2d19",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 295
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 1285,
+          "hash": "00485222ffcc7004",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 266
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 431,
+          "hash": "00849ecccfe1c78c",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 260
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 654,
+          "hash": "00b7f8d4657b11d8",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 471
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 118,
+          "hash": "00cdecaa93b26b38",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 282
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 1263,
+          "hash": "016ae4e7cf39bc8d",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 272
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 236,
+          "hash": "0172b7a64f6b5053",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 183
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 596,
+          "hash": "01a1eb64f65dcf0a",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 908
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 113,
+          "hash": "01b3d7cea199a36f",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 352
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 461,
+          "hash": "01b5fe8d25fab01f",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 1026
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 263,
+          "hash": "01ce07575a4194b8",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 755
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 1197,
+          "hash": "01dbbb2480ce6242",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 647
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 1243,
+          "hash": "025de56ee6729e6b",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 293
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 1272,
+          "hash": "025fe30a4e5cf83c",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 207
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 1251,
+          "hash": "029dd82aa69e625d",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 295
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 1016,
+          "hash": "02e7e6c9e9fd120d",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 131
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 805,
+          "hash": "0356cc065197f7fc",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 275
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 1290,
+          "hash": "0385315537e0d6c6",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 64
+        },
+        {
+          "src": "B:/datasets/trace-miner/rsi-candidates-20261021.jsonl",
+          "idx": 624,
+          "hash": "03cf01e01b0823c5",
+          "keys": [
+            "task_summary",
+            "problem",
+            "attempts",
+            "fix",
+            "verification",
+            "source_files",
+            "rsi_task_candidate",
+            "suggested_task_class",
+            "dpo_eligible",
+            "score"
+          ],
+          "preview_chars": 310
+        }
+      ]
+    },
+    {
+      "file": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+      "total_seen_pool": 2000,
+      "sampled": 20,
+      "samples": [
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 493,
+          "hash": "001a91a40531bfd7",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 194
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 555,
+          "hash": "00229a15c893d4e8",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 198
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 1956,
+          "hash": "006918aa219abf53",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 185
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 265,
+          "hash": "0093cfa80d3e501c",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 190
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 768,
+          "hash": "00ba62d1962d6ea8",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 198
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 744,
+          "hash": "00bcd82ed2d13276",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 198
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 742,
+          "hash": "00bf81de40ab6c1c",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 198
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 1242,
+          "hash": "00e246592c540c7c",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 193
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 1529,
+          "hash": "01135d31d24f808c",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 190
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 182,
+          "hash": "0114fc520cfb0d34",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 190
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 1615,
+          "hash": "012aa88dbf728b3a",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 190
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 1989,
+          "hash": "0132fb537d68fdc5",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 185
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 27,
+          "hash": "0198ef3e66a9d649",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 190
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 196,
+          "hash": "019ef81248191458",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 190
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 570,
+          "hash": "01a7de2a2fe74120",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 198
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 295,
+          "hash": "01a92a469e0bb7b8",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 190
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 523,
+          "hash": "01b83f15ac54187e",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 198
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 223,
+          "hash": "01c770d41f51f3a7",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 194
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 1916,
+          "hash": "01d348ed91ef2902",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 185
+        },
+        {
+          "src": "B:/datasets/mini-minion/gauntlet_2k.jsonl",
+          "idx": 1459,
+          "hash": "02385187461bcf7e",
+          "keys": [
+            "challenge_id",
+            "pillar",
+            "horizon_mode",
+            "prompt",
+            "source_files",
+            "test_suite_code",
+            "formal_invariants_smt",
+            "max_turns",
+            "expected_tools"
+          ],
+          "preview_chars": 190
+        }
+      ]
+    },
+    {
+      "file": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+      "total_seen_pool": 450,
+      "sampled": 20,
+      "samples": [
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 54,
+          "hash": "0010b024fe09451b",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 2492
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 177,
+          "hash": "0043f09c39f5c99d",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 1877
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 167,
+          "hash": "0059ac146cb5b8f5",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 2501
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 446,
+          "hash": "006f7ee858a323ac",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 1553
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 298,
+          "hash": "00f199255d417cc1",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 890
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 358,
+          "hash": "022ed100aa2b8794",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 1051
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 391,
+          "hash": "024d680c9850a40c",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 695
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 296,
+          "hash": "03b9bc92823f096f",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 1041
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 237,
+          "hash": "04a34055bc9f0d15",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 746
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 297,
+          "hash": "06adac64304d98ae",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 1067
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 30,
+          "hash": "06ae7f475a736101",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 2497
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 245,
+          "hash": "06fb768ac57b1536",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 656
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 291,
+          "hash": "07eada0820d14c8e",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 1087
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 303,
+          "hash": "08c5f1ba59d45f40",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 1081
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 10,
+          "hash": "09b194ee50dc8fa2",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 2501
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 179,
+          "hash": "0a29af4ab87a6cc6",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 2501
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 219,
+          "hash": "0ad88d168458f6ad",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 731
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 99,
+          "hash": "0b360777eeb22fdc",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 1152
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 407,
+          "hash": "0b5bb9a3ce24424b",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 1553
+        },
+        {
+          "src": "B:/datasets/mini-minion/coding_tool_helper_sft.jsonl",
+          "idx": 375,
+          "hash": "0efdc780608be511",
+          "keys": [
+            "sample_id",
+            "category",
+            "prompt",
+            "response",
+            "tool_name",
+            "ast_valid",
+            "token_len_est"
+          ],
+          "preview_chars": 851
+        }
+      ]
+    },
+    {
+      "file": "B:/datasets/traces/replays/replays.jsonl",
+      "total_seen_pool": 5,
+      "sampled": 5,
+      "samples": [
+        {
+          "src": "B:/datasets/traces/replays/replays.jsonl",
+          "idx": 3,
+          "hash": "01d06be6efcaab01",
+          "keys": [
+            "key",
+            "prompt",
+            "model",
+            "response",
+            "seed",
+            "config_key",
+            "recorded_at",
+            "metadata"
+          ],
+          "preview_chars": 345
+        },
+        {
+          "src": "B:/datasets/traces/replays/replays.jsonl",
+          "idx": 2,
+          "hash": "264656045397bb18",
+          "keys": [
+            "key",
+            "prompt",
+            "model",
+            "response",
+            "seed",
+            "config_key",
+            "recorded_at",
+            "metadata"
+          ],
+          "preview_chars": 337
+        },
+        {
+          "src": "B:/datasets/traces/replays/replays.jsonl",
+          "idx": 0,
+          "hash": "58aca22b20ebf2ae",
+          "keys": [
+            "key",
+            "prompt",
+            "model",
+            "response",
+            "seed",
+            "config_key",
+            "recorded_at",
+            "metadata"
+          ],
+          "preview_chars": 348
+        },
+        {
+          "src": "B:/datasets/traces/replays/replays.jsonl",
+          "idx": 1,
+          "hash": "8f28c71ffa1816be",
+          "keys": [
+            "key",
+            "prompt",
+            "model",
+            "response",
+            "seed",
+            "config_key",
+            "recorded_at",
+            "metadata"
+          ],
+          "preview_chars": 343
+        },
+        {
+          "src": "B:/datasets/traces/replays/replays.jsonl",
+          "idx": 4,
+          "hash": "ad3ee969ef4d7925",
+          "keys": [
+            "key",
+            "prompt",
+            "model",
+            "response",
+            "seed",
+            "config_key",
+            "recorded_at",
+            "metadata"
+          ],
+          "preview_chars": 333
+        }
+      ]
+    }
+  ]
+}

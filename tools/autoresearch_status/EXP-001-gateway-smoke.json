@@ -1,0 +1,15 @@
+{
+  "run_id": "EXP-001-gateway-smoke",
+  "status": "killed",
+  "ts": "2026-11-13T18:52:02.494660+00:00",
+  "artifact": null,
+  "dataset": null,
+  "decision": null,
+  "note": "Closed today: harness/contract re-verified post-reboot; modules importable; prepost selftest ok; on-disk artifacts re-derived and paired. 20-item same-pack same-pack pairing re-run (arm005 control vs arm006 baseline, both qwen3moe-control-absmean, ntokens=20, seed=1337, greedy, ctx=57, no chat/template/thinking/eos-stop): 0/20 vs 0/20, delta +0.0000 [+0.0000,+0.0000], n=20, unresolved. arm005-vs-arm004 overlap10 re-derived from on-disk artifacts: delta 0.0 CI [0.0,0.0], n=10 overlap. Degenerate by construction as expected; harness/contract check, not a model verdict. Remaining open from contract: P2 separation arm, paired NLL, real control-vs-candidate nonzero arms.",
+  "owner": null,
+  "version": null,
+  "extra": {
+    "status": "driver_reproduced_post_reboot",
+    "paired_arm": "arm005 vs arm006, 20 items, delta 0.0 CI [0.0,0.0]"
+  }
+}

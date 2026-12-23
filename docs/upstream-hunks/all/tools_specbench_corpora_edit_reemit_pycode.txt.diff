@@ -1,0 +1,173 @@
+diff --git a/tools/specbench/corpora/edit_reemit_pycode.txt b/tools/specbench/corpora/edit_reemit_pycode.txt
+deleted file mode 100644
+index 097555f..0000000
+--- a/tools/specbench/corpora/edit_reemit_pycode.txt
++++ /dev/null
+@@ -1,167 +0,0 @@
+-def parse_config(path: str) -> dict:
+-    """Load and validate a JSON config file."""
+-    import json, os
+-    if not os.path.exists(path):
+-        raise FileNotFoundError(f"missing config: {path}")
+-    with open(path, "r", encoding="utf-8") as f:
+-        data = json.load(f)
+-    if "version" not in data:
+-        raise ValueError("config missing required field: version")
+-    if "workers" not in data:
+-        data["workers"] = 4
+-    if data.get("workers", 0) < 1:
+-        raise ValueError("workers must be >= 1")
+-    data.setdefault("timeout", 30)
+-    return data
+-
+-def run_pipeline(cfg: dict, items: list) -> list:
+-    """Run items through the configured pipeline and collect results."""
+-    results = []
+-    workers = int(cfg.get("workers", 4))
+-    timeout = float(cfg.get("timeout", 30))
+-    for i, item in enumerate(items):
+-        try:
+-            out = process_item(item, timeout=timeout)
+-            results.append({"index": i, "ok": True, "value": out})
+-        except Exception as e:
+-            results.append({"index": i, "ok": False, "error": str(e)})
+-    if cfg.get("strict") and any(not r["ok"] for r in results):
+-        raise RuntimeError("pipeline failed in strict mode")
+-    return results
+-
+-
+-# --- revised ---
+-def parse_config(path: str) -> dict:
+-    """Load and validate a JSON config file."""
+-    import json, os
+-    if not os.path.exists(path):
+-        raise FileNotFoundError(f"missing config: {path}")
+-    print(f"loading config: {path}")
+-    with open(path, "r", encoding="utf-8") as f:
+-        data = json.load(f)
+-    if "version" not in data:
+-        raise ValueError("config missing required field: version")
+-    if "workers" not in data:
+-        data["workers"] = 4
+-    if data.get("workers", 0) < 1:
+-        raise ValueError("workers must be >= 1")
+-    data.setdefault("timeout", 30.0)
+-    return data
+-
+-def run_pipeline(cfg: dict, items: list) -> list:
+-    """Run items through the configured pipeline and collect results."""
+-    results = []
+-    workers = int(cfg.get("workers", 4))
+-    timeout = float(cfg.get("timeout", 30))
+-    for i, item in enumerate(items):
+-        try:
+-            out = process_item(item, timeout=timeout)
+-            results.append({"index": i, "ok": True, "value": out})
+-        except Exception as e:
+-            results.append({"index": i, "ok": False, "error": str(e)})
+-    if cfg.get("strict") and any(not r["ok"] for r in results):
+-        raise RuntimeError("pipeline failed in strict mode")
+-    return results
+-
+-
+-# --- revised ---
+-def parse_config(path: str) -> dict:
+-    """Load and validate a JSON config file."""
+-    import json, os
+-    if not os.path.exists(path):
+-        raise FileNotFoundError(f"missing config: {path}")
+-    with open(path, "r", encoding="utf-8") as f:
+-        data = json.load(f)
+-    if "version" not in data:
+-        raise ValueError("config missing required field: version")
+-    if "workers" not in data:
+-        data["workers"] = 4
+-    if data.get("workers", 0) < 1:
+-        raise ValueError("workers must be >= 1")
+-    data.setdefault("timeout", 30)
+-    return data
+-
+-def run_pipeline(cfg: dict, items: list) -> list:
+-    """Run items through the configured pipeline and collect results."""
+-    results = []
+-    num_workers = int(cfg.get("workers", 4))
+-    req_timeout = float(cfg.get("timeout", 30.0))
+-    for i, item in enumerate(items):
+-        try:
+-            out = process_item(item, timeout=req_timeout)
+-            results.append({"index": i, "ok": True, "value": out, "worker": num_workers})
+-        except Exception as e:
+-            results.append({"index": i, "ok": False, "error": str(e)})
+-    if cfg.get("strict") and any(not r["ok"] for r in results):
+-        raise RuntimeError("pipeline failed in strict mode")
+-    return results
+-
+-
+-# --- revised ---
+-def parse_config(path: str) -> dict:
+-    """Load and validate a JSON config file."""
+-    import json, os
+-    if not os.path.exists(path):
+-        raise FileNotFoundError(f"missing config: {path}")
+-    with open(path, "r", encoding="utf-8") as f:
+-        data = json.load(f)
+-    if "version" not in data:
+-        raise ValueError("config missing required field: version")
+-    if "workers" not in data:
+-        data["workers"] = 4
+-    if data.get("workers", 0) < 1:
+-        raise ValueError("workers must be >= 1")
+-    data.setdefault("timeout", 30)
+-    return data
+-
+-def run_pipeline(cfg: dict, items: list) -> list:
+-    """Run items through the configured pipeline and collect results."""
+-    results = []
+-    workers = int(cfg.get("workers", 4))
+-    timeout = float(cfg.get("timeout", 30))
+-    for i, item in enumerate(items):
+-        try:
+-            out = process_item(item, timeout=timeout)
+-            results.append({"index": i, "ok": True, "value": out})
+-        except TimeoutError as e:
+-            results.append({"index": i, "ok": False, "error": f"timeout: {e}"})
+-        except Exception as e:
+-            results.append({"index": i, "ok": False, "error": str(e)})
+-    if cfg.get("strict") and any(not r["ok"] for r in results):
+-        raise RuntimeError("pipeline failed in strict mode")
+-    return results
+-
+-
+-# --- revised ---
+-def parse_config(path: str) -> dict:
+-    """Load and validate a JSON config file."""
+-    import json, os
+-    if not os.path.exists(path):
+-        raise FileNotFoundError(f"missing config: {path}")
+-    with open(path, "r", encoding="utf-8") as f:
+-        data = json.load(f)
+-    if "version" not in data:
+-        raise ValueError("config missing required field: version")
+-    if "workers" not in data:
+-        data["workers"] = 4
+-    if data.get("workers", 0) < 1:
+-        raise ValueError("workers must be >= 1")
+-    if "name" not in data:
+-        data["name"] = os.path.basename(path)
+-    data.setdefault("timeout", 30)
+-    return data
+-
+-def run_pipeline(cfg: dict, items: list) -> list:
+-    """Run items through the configured pipeline and collect results."""
+-    results = []
+-    workers = int(cfg.get("workers", 4))
+-    timeout = float(cfg.get("timeout", 30))
+-    for i, item in enumerate(items):
+-        try:
+-            out = process_item(item, timeout=timeout)
+-            results.append({"index": i, "ok": True, "value": out})
+-        except Exception as e:
+-            results.append({"index": i, "ok": False, "error": str(e)})
+-    if cfg.get("strict") and any(not r["ok"] for r in results):
+-        raise RuntimeError("pipeline failed in strict mode")
+-    return results

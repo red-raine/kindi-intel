@@ -1,0 +1,10 @@
+diff --git a/tools/astvalid/cases/c14_subscript_conflict.py b/tools/astvalid/cases/c14_subscript_conflict.py
+deleted file mode 100644
+index 26ea142..0000000
+--- a/tools/astvalid/cases/c14_subscript_conflict.py
++++ /dev/null
+@@ -1,4 +0,0 @@
+-"""A dict entry rebound to another type: subscripts are not tracked."""
+-d = {}
+-d["k"] = 1
+-d["k"] = "one"

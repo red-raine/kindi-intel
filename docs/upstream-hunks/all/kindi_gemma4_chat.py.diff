@@ -1,0 +1,16 @@
+diff --git a/kindi/gemma4_chat.py b/kindi/gemma4_chat.py
+index dbffdb6..17e3e9d 100644
+--- a/kindi/gemma4_chat.py
++++ b/kindi/gemma4_chat.py
+@@ -18,10 +18,11 @@ def _template(model_path):
+         bos=int(kv.get("tokenizer.ggml.bos_token_id",2))
+         eos=int(kv.get("tokenizer.ggml.eos_token_id",1))
+         env=Environment(undefined=ChainableUndefined,   # a missing key is false and empty, as in llama.cpp
+                         autoescape=False,trim_blocks=True,lstrip_blocks=True)
+         env.filters["tojson"]=lambda value,**kw: json.dumps(value,ensure_ascii=False,separators=(",",":"))
++        env.filters["items"]=lambda v: list(v.items()) if hasattr(v,"items") else []   # Jinja2 3.1's |items (image: 3.0)
+         env.globals["raise_exception"]=_raise
+         _compiled[model_path]=(env.from_string(template),token_list[bos] if 0<=bos<len(token_list) else "",
+                                token_list[eos] if 0<=eos<len(token_list) else "")
+     return _compiled[model_path]
+ 

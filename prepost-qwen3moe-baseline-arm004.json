@@ -1,0 +1,215 @@
+{
+  "pack": "B:\\models\\scratch\\kindi-qwen3moe-control-absmean",
+  "ntokens": 20,
+  "ctx": 57,
+  "items": 10,
+  "dataset_sha256": "525366f4debd75b198121fd63e7e6a77c2ed16adf76ae7e51149095937c1ea6e",
+  "seconds": 38.91052603721619,
+  "rows": [
+    {
+      "id": "reason-0158",
+      "index": 0,
+      "category": "reasoning_outcome",
+      "chain": [
+        "advance_days",
+        "name_day"
+      ],
+      "prompt": "If today is Monday, what day is it 2 days later? Answer with the day name only.",
+      "output": "ousous(handleousousousousousousous(handle(handle(handle(handle(handle(handle司_ACL(handle_ACL",
+      "prompt_tokens": 21,
+      "generated_tokens": 20,
+      "passed": false,
+      "score": 0.0,
+      "detail": "got='ousous(handleousousousousousousous(handle(handle(handle(handle(handle(handle司_ACL(handle_ACL' want='Wednesday'",
+      "outcome_type": "exact_text"
+    },
+    {
+      "id": "action-0048",
+      "index": 1,
+      "category": "action_json",
+      "chain": [
+        "identify_actor",
+        "identify_amount",
+        "emit_json"
+      ],
+      "prompt": "Return ONLY valid JSON: {\"action\":\"transfer\",\"from\":\"bob\",\"amount\":5}",
+      "output": " (\"<cores Vest (\"<_xt_xt_xt_xt_xt_xt_xtₑ_xt_xtₑₑₑ Vaults Vaults Vaults",
+      "prompt_tokens": 18,
+      "generated_tokens": 20,
+      "passed": false,
+      "score": 0.0,
+      "detail": "no_json",
+      "outcome_type": "json_eq"
+    },
+    {
+      "id": "code-0202",
+      "index": 2,
+      "category": "code",
+      "chain": [
+        "complete_function",
+        "satisfy_examples"
+      ],
+      "prompt": "Complete the Python function. Return only code.\n\ndef is_even(n):\n    return",
+      "output": ".ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER",
+      "prompt_tokens": 16,
+      "generated_tokens": 20,
+      "passed": false,
+      "score": 0.0,
+      "detail": "test0 got=None want=True",
+      "outcome_type": "python_exec"
+    },
+    {
+      "id": "reason-0044",
+      "index": 3,
+      "category": "reasoning_outcome",
+      "chain": [
+        "identify_pattern",
+        "extend"
+      ],
+      "prompt": "List reasoning briefly: what is the next number in the sequence 2,4,6,...,18? Answer with the number only.",
+      "output": "_reg_reg_reg_reg_reg_NET_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg",
+      "prompt_tokens": 29,
+      "generated_tokens": 20,
+      "passed": false,
+      "score": 0.0,
+      "detail": "got='_reg_reg_reg_reg_reg_NET_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg' want='20'",
+      "outcome_type": "exact_text"
+    },
+    {
+      "id": "arith-0235",
+      "index": 4,
+      "category": "arithmetic",
+      "chain": [
+        "subtract"
+      ],
+      "prompt": "Compute step by step and give only the final number.\nQuestion: 518 - 398 = ?",
+      "output": ".getTitle牂.getTitle牂牂牂.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle牂.getTitle.getTitle牂牂",
+      "prompt_tokens": 24,
+      "generated_tokens": 20,
+      "passed": false,
+      "score": 0.0,
+      "detail": "got=None want='120'",
+      "outcome_type": "number"
+    },
+    {
+      "id": "arith-0226",
+      "index": 5,
+      "category": "arithmetic",
+      "chain": [
+        "multiply",
+        "subtract"
+      ],
+      "prompt": "Compute step by step and give only the final number.\nQuestion: 766 * 23 - 399 = ?",
+      "output": "牂牂牂牂牂牂牂牂牂牂牂牂牂牂牂牂牂牂牂牂",
+      "prompt_tokens": 28,
+      "generated_tokens": 20,
+      "passed": false,
+      "score": 0.0,
+      "detail": "got=None want='17219'",
+      "outcome_type": "number"
+    },
+    {
+      "id": "code-0028",
+      "index": 6,
+      "category": "code",
+      "chain": [
+        "complete_function",
+        "satisfy_examples"
+      ],
+      "prompt": "Complete the Python function. Return only code.\n\ndef sum3(a, b, c):\n    return",
+      "output": ".ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER",
+      "prompt_tokens": 20,
+      "generated_tokens": 20,
+      "passed": false,
+      "score": 0.0,
+      "detail": "test0 got=None want=6",
+      "outcome_type": "python_exec"
+    },
+    {
+      "id": "action-0066",
+      "index": 7,
+      "category": "action_json",
+      "chain": [
+        "extract_value",
+        "emit_json"
+      ],
+      "prompt": "Return ONLY valid JSON: {\"action\":\"set\",\"count\":18}",
+      "output": "ISEISE_xtISE_xt_xtISE_xtISE_xt_xt_xtcores_xtₑₑₑₑₑₑ",
+      "prompt_tokens": 15,
+      "generated_tokens": 20,
+      "passed": false,
+      "score": 0.0,
+      "detail": "no_json",
+      "outcome_type": "json_eq"
+    },
+    {
+      "id": "arith-0018",
+      "index": 8,
+      "category": "arithmetic",
+      "chain": [
+        "add"
+      ],
+      "prompt": "Compute step by step and give only the final number.\nQuestion: 697 + 709 = ?",
+      "output": ".getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle牂.getTitle",
+      "prompt_tokens": 24,
+      "generated_tokens": 20,
+      "passed": false,
+      "score": 0.0,
+      "detail": "got=None want='1406'",
+      "outcome_type": "number"
+    },
+    {
+      "id": "action-0106",
+      "index": 9,
+      "category": "action_json",
+      "chain": [
+        "extract_value",
+        "emit_json"
+      ],
+      "prompt": "Return ONLY valid JSON: {\"action\":\"set\",\"count\":13}",
+      "output": "ISEISEISE VestISEISEISEISEISE Vest Vest Vest VestISE Vest Vest Vest_xt Vest_xt",
+      "prompt_tokens": 15,
+      "generated_tokens": 20,
+      "passed": false,
+      "score": 0.0,
+      "detail": "no_json",
+      "outcome_type": "json_eq"
+    }
+  ],
+  "summary": {
+    "all": {
+      "items": 10,
+      "passed": 0,
+      "rate": 0.0
+    },
+    "by_category": {
+      "action_json": {
+        "items": 3,
+        "passed": 0,
+        "rate": 0.0
+      },
+      "arithmetic": {
+        "items": 3,
+        "passed": 0,
+        "rate": 0.0
+      },
+      "code": {
+        "items": 2,
+        "passed": 0,
+        "rate": 0.0
+      },
+      "reasoning_outcome": {
+        "items": 2,
+        "passed": 0,
+        "rate": 0.0
+      }
+    }
+  },
+  "flags": {
+    "apply_chat_template": false,
+    "enable_thinking": false,
+    "reset_to_greeting": false,
+    "stop_on_eos": false,
+    "preamble_ids": null
+  }
+}

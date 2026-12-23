@@ -1,0 +1,9 @@
+diff --git a/tools/astvalid/cases/c13_conditional_int.py b/tools/astvalid/cases/c13_conditional_int.py
+deleted file mode 100644
+index fb66768..0000000
+--- a/tools/astvalid/cases/c13_conditional_int.py
++++ /dev/null
+@@ -1,3 +0,0 @@
+-"""Both branches of the conditional state the same type."""
+-flag = True
+-x = 1 if flag else 2

@@ -1,0 +1,28 @@
+# Upstream 0.6 integration — continued progress (2026-11-14)
+
+## Verified this continuation
+- **`kindi/moeplan.py`** (upstream-0.6-compatible placement planner, CPU-first adaptation; kept separate from local `kindi/moe.py` moe-check): `python3 kindi/moeplan.py` → `moeplan selftest: ok` (RC=0), `python -m py_compile kindi/moeplan.py kindi/__init__.py` → RC=0.
+- **`kindi/lookup.py`** (adopted upstream 0.6 adaptive prompt-lookup drafter, standalone CPU-independent): `python3 kindi/lookup.py` → `lookup selftest: ok` (RC=0), `python -m py_compile kindi/lookup.py` → RC=0 (re-verified after earlier timeouts).
+- **Hunk/diff capture (responsive):** saved unified diffs to `docs/upstream-hunks/` for `kindi/lookup.py` (69), `kindi/cache.py` (726), `kindi/moe.py` (401), `kindi/dspine.py` (749), `kindi/mtp.py` (418), `kindi/moe_cpu.py` (112), `kindi/config.py` (62), `kindi/convert.py` (493), `kindi/server.py` (678), `kindi/spec.py` (1001), `kindi/cpu.py` (1153), `kindi/engine.py` (169) — **total 6,031 lines across key modules** (captures hunks for highest-priority integration surfaces). Remaining files in the 280-file diff still need per-hunk capture/review.
+- **Diff inventory artifacts (earlier, on disk):** `docs/upstream-0.6-name-status.txt` (280), `docs/upstream-0.6-stat.txt` (`280 files changed, 41333 insertions(+), 41275 deletions(-)`), `docs/upstream-0.6-triage-filelevel.md` (280/280 file-level classified), `docs/upstream-0.6-hunk-findings-batch1.md`.
+
+## Research/experiment (policy probe, not model/perf gate)
+- **`tools/lookup_probe.py`** compares fork `NgramDraft`-like logic (as in `kindi/spec.py`: longest suffix match nmax..nmin, nmin=1, proposes up to k on match) vs adopted `Lookup` (nmin=2, nmax=4, EWMA acceptance prior `acc/tries`=0.6, draft length chosen by `CHECK_COST`-based tokens/time). Synthetic repetition trace (len 54, 48 steps): `nd_nonempty=14`, `lk_nonempty=12`, `lk_len_hist={1:48}` in this run (Lookup’s adaptive length stayed 1 given default acceptance/cost prior; proposals occurred at different points/lengths).
+  - **Interpretation/hypothesis:** `Lookup` is more conservative until fed real acceptance feedback (`kept(j,n)`) and may optimize for measured verify cost; `NgramDraft` proposes longer greedy copies on matches. Integration is **not** a drop-in win — requires wiring acceptance feedback, tuning (`nmin/nmax`, cost model, gate), and **paired/token-identical measurement** (specbench/logs) to pursue 80% ngram success on target/on-policy domains. Must preserve token-identical greedy/spec verification semantics.
+  - **Run:** `python3 tools/lookup_probe.py` executed successfully (outputs JSON + `lookup_probe: ok`).
+
+## Planning / triage state
+- **Done:** Phase 0 fetch+diff artifacts; file-level triage 100% (280/280); hunk diffs captured for 12 high-priority modules; `moeplan.py` landed+verified; `lookup.py` adopted+verified; probe and findings documented.
+- **Not done:** 100% hunk-level classification/application across all 280 files (many docs/tools/docker/root/upstream-adds/deletes remain); no runtime wiring of `moeplan`/`lookup` into engine/spec/cpu paths; upstream model/runtime modules (`dsv41*`, `lightning*`, `nanbeige*`/`nbq`, `moe_cpu.c` companion, `dspine` integration depth, etc.) not ported/built; no module/full selftest suite run for integrated changes; no paired/bootstrap gates, no P2/lossless, no spec token-identical benchmarks, no nyx/lyre docker runs.
+- **Environment:** intermittent command timeouts observed earlier; this pass had responsive `python`/`git diff` for captured items but reliability not guaranteed.
+
+## Execution backlog (prioritized, no deferrals)
+1. **Complete hunk-level triage:** for every path in `docs/upstream-0.6-name-status.txt`, capture/review hunks and record decision (Adopt/Adapt/Port/Reimplement) with preservation of fork assets (`tools/expert_merge`, `tools/specbench`, `tools/moe_requant`, `tools/funcscreen`/`astvalid`, `tools/rotq`, `tools/prepost`, fork docs/gates, `kindi/moeconv.py`, TERNARY/EXPERT docs) even where upstream deletes.
+2. **Wire `kindi/moeplan.py` (Phase 1):** map `Placement` tiers to `cpu.py` residency/pager (`expert_resident`/slots/prefetch, `pcodes.bin` contiguous slab reads, disk-backed fetch); keep moe-check behavior; add determinism/bytes tests and paired paging/residency benchmark (token count + 95% bootstrap CI) before claiming wins.
+3. **Integrate adaptive lookup into spec/ngram path:** connect `kindi.lookup.Lookup` (or compatible policy) to `kindi/spec.py` / specbench logging with `kept(j,n)` feedback; gate by token-identical greedy output and measured acceptance/latency (on-policy/local domain sets incl. `B:\datasets` where available).
+4. **Reconcile core hunks (`cache.py`, `spec.py`, `cpu.py`, `engine.py`, `convert.py`, `server.py`, `config.py`):** per-hunk adopt upstream fixes/features (saved turns, tokenize/detokenize/API, spec/drafter hooks, placement hooks) without regressing fork paging/pcodes/spec-log/gates; module `--selftest` after each coherent change.
+5. **Stage upstream runtimes/models (CPU/Intel, behind flags):** `moe_cpu.py`+`moe_cpu.c` (AVX2, portable NUMA), `dsv41*` (host/disk, verify/install), `lightning*`, `nanbeige*`/`nbq`, `dspine`/`mtp` CPU-feasible paths — parity + perf gates.
+6. **Validation/reporting:** `python -m tools.selftest` as applicable; paired/bootstrap CIs with token counts/corpus; P2 functional screen for lossless claims; spec token-identical; record not-run items. **No push unless explicitly requested.**
+
+## Notes
+- `lookup`/`moeplan` modules are added/uncommitted; no integration into runtime yet. Large upstream delta includes deletions of fork research/tooling — must be handled by explicit keep/adapt decisions, not blind merge. 

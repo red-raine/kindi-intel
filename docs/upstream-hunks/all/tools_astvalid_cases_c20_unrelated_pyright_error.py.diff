@@ -1,0 +1,15 @@
+diff --git a/tools/astvalid/cases/c20_unrelated_pyright_error.py b/tools/astvalid/cases/c20_unrelated_pyright_error.py
+deleted file mode 100644
+index 9b0c8d0..0000000
+--- a/tools/astvalid/cases/c20_unrelated_pyright_error.py
++++ /dev/null
+@@ -1,9 +0,0 @@
+-"""A pyright error about a call, which says nothing about assigned types."""
+-
+-
+-def takes_nothing():
+-    return 0
+-
+-
+-value = takes_nothing(1)
+-value = value

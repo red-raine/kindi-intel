@@ -1,0 +1,731 @@
+        build(cfg["pack"], K=a.clusters, iters=a.iters, log=log)
+    log("restart `kindi serve`, then `kindi head fast` to use it")
+    return 0
+  # rev0
+
+def cmd_verify(cfg, a):
+    _setup_gpu_env(cfg)
+    from .verify import run
+    return run(cfg, log=log)
+
+
+def cmd_bench(cfg, a):
+    _setup_gpu_env(cfg)
+    from .bench import run
+    return run(cfg, log=log)
+
+
+def cmd_qat_pack(cfg, a):
+    from . import ptload, quant
+    sd = {k: ptload.widen(v) for k, v in ptload.load(a.pt).items() if v.dtype.kind in "fiu"}
+    out = a.out or os.path.join(os.path.expanduser("~"), ".kindi", os.path.splitext(os.path.basename(a.pt))[0])
+    quant.selftest()
+    man = quant.pack(sd, out, log=log, name=os.path.basename(a.pt), source=a.pt, scheme=a.scheme)
+    log("kindi qat-pack: %d tensors (%d ternary, %s scale) -> %s, %.0f MB codes + %.1f MB f32"
+        % (man["tensors"], man["ternary_tensors"], a.scheme, out, man["bcodes_bytes"] / 2 ** 20,
+           man["f32_bytes"] / 2 ** 20))
+    from . import drift
+    return 0 if drift.verify_pack(sd, out, a.scheme, log=log) else 1
+
+
+def cmd_verify_tier(cfg, a):
+    from .tiers import run
+    return run(cfg, log=log, tokens=a.tokens, prompts=a.prompts)
+
+
+def cmd_moe_check(cfg, a):
+    from .moe import run
+    return run(a, log=log)
+
+
+def cmd_drift(cfg, a):
+    from . import drift
+    return drift.run(a, log=log)
+
+
+def cmd_bench_spec(cfg, a):
+    from .benchspec import run
+    return run(cfg, log=log, text=a.text, n=a.tokens, prompts=a.prompts, plen=a.prompt_len)
+
+
+def cmd_spec_check(cfg, a):
+    from .speccheck import run
+    return run(cfg, log=log, pack=a.pack, tokens=a.tokens)
+
+
+def cmd_serve(cfg, a):
+    _setup_gpu_env(cfg)
+    from .server import serve
+    serve(cfg, log=log)
+    return 0
+
+        build(cfg["pack"], K=a.clusters, iters=a.iters, log=log)
+    log("restart `kindi serve`, then `kindi head fast` to use it")
+    return 0
+  # rev1
+
+def cmd_verify(cfg, a):
+    _setup_gpu_env(cfg)
+    from .verify import run
+    return run(cfg, log=log)
+
+
+def cmd_bench(cfg, a):
+    _setup_gpu_env(cfg)
+    from .bench import run
+    return run(cfg, log=log)
+
+
+def cmd_qat_pack(cfg, a):
+    from . import ptload, quant
+    sd = {k: ptload.widen(v) for k, v in ptload.load(a.pt).items() if v.dtype.kind in "fiu"}
+    out = a.out or os.path.join(os.path.expanduser("~"), ".kindi", os.path.splitext(os.path.basename(a.pt))[0])
+    quant.selftest()
+    man = quant.pack(sd, out, log=log, name=os.path.basename(a.pt), source=a.pt, scheme=a.scheme)
+    log("kindi qat-pack: %d tensors (%d ternary, %s scale) -> %s, %.0f MB codes + %.1f MB f32"
+        % (man["tensors"], man["ternary_tensors"], a.scheme, out, man["bcodes_bytes"] / 2 ** 20,
+           man["f32_bytes"] / 2 ** 20))
+    from . import drift
+    return 0 if drift.verify_pack(sd, out, a.scheme, log=log) else 1
+
+
+def cmd_verify_tier(cfg, a):
+    from .tiers import run
+    return run(cfg, log=log, tokens=a.tokens, prompts=a.prompts)
+
+
+def cmd_moe_check(cfg, a):
+    from .moe import run
+    return run(a, log=log)
+
+
+def cmd_drift(cfg, a):
+    from . import drift
+    return drift.run(a, log=log)
+
+
+def cmd_bench_spec(cfg, a):
+    from .benchspec import run
+    return run(cfg, log=log, text=a.text, n=a.tokens, prompts=a.prompts, plen=a.prompt_len)
+
+
+def cmd_spec_check(cfg, a):
+    from .speccheck import run
+    return run(cfg, log=log, pack=a.pack, tokens=a.tokens)
+
+
+def cmd_serve(cfg, a):
+    _setup_gpu_env(cfg)
+    from .server import serve
+    serve(cfg, log=log)
+    return 0
+
+        build(cfg["pack"], K=a.clusters, iters=a.iters, log=log)
+    log("restart `kindi serve`, then `kindi head fast` to use it")
+    return 0
+  # rev2
+
+def cmd_verify(cfg, a):
+    _setup_gpu_env(cfg)
+    from .verify import run
+    return run(cfg, log=log)
+
+
+def cmd_bench(cfg, a):
+    _setup_gpu_env(cfg)
+    from .bench import run
+    return run(cfg, log=log)
+
+
+def cmd_qat_pack(cfg, a):
+    from . import ptload, quant
+    sd = {k: ptload.widen(v) for k, v in ptload.load(a.pt).items() if v.dtype.kind in "fiu"}
+    out = a.out or os.path.join(os.path.expanduser("~"), ".kindi", os.path.splitext(os.path.basename(a.pt))[0])
+    quant.selftest()
+    man = quant.pack(sd, out, log=log, name=os.path.basename(a.pt), source=a.pt, scheme=a.scheme)
+    log("kindi qat-pack: %d tensors (%d ternary, %s scale) -> %s, %.0f MB codes + %.1f MB f32"
+        % (man["tensors"], man["ternary_tensors"], a.scheme, out, man["bcodes_bytes"] / 2 ** 20,
+           man["f32_bytes"] / 2 ** 20))
+    from . import drift
+    return 0 if drift.verify_pack(sd, out, a.scheme, log=log) else 1
+
+
+def cmd_verify_tier(cfg, a):
+    from .tiers import run
+    return run(cfg, log=log, tokens=a.tokens, prompts=a.prompts)
+
+
+def cmd_moe_check(cfg, a):
+    from .moe import run
+    return run(a, log=log)
+
+
+def cmd_drift(cfg, a):
+    from . import drift
+    return drift.run(a, log=log)
+
+
+def cmd_bench_spec(cfg, a):
+    from .benchspec import run
+    return run(cfg, log=log, text=a.text, n=a.tokens, prompts=a.prompts, plen=a.prompt_len)
+
+
+def cmd_spec_check(cfg, a):
+    from .speccheck import run
+    return run(cfg, log=log, pack=a.pack, tokens=a.tokens)
+
+
+def cmd_serve(cfg, a):
+    _setup_gpu_env(cfg)
+    from .server import serve
+    serve(cfg, log=log)
+    return 0
+
+        build(cfg["pack"], K=a.clusters, iters=a.iters, log=log)
+    log("restart `kindi serve`, then `kindi head fast` to use it")
+    return 0
+  # rev3
+
+def cmd_verify(cfg, a):
+    _setup_gpu_env(cfg)
+    from .verify import run
+    return run(cfg, log=log)
+
+
+def cmd_bench(cfg, a):
+    _setup_gpu_env(cfg)
+    from .bench import run
+    return run(cfg, log=log)
+
+
+def cmd_qat_pack(cfg, a):
+    from . import ptload, quant
+    sd = {k: ptload.widen(v) for k, v in ptload.load(a.pt).items() if v.dtype.kind in "fiu"}
+    out = a.out or os.path.join(os.path.expanduser("~"), ".kindi", os.path.splitext(os.path.basename(a.pt))[0])
+    quant.selftest()
+    man = quant.pack(sd, out, log=log, name=os.path.basename(a.pt), source=a.pt, scheme=a.scheme)
+    log("kindi qat-pack: %d tensors (%d ternary, %s scale) -> %s, %.0f MB codes + %.1f MB f32"
+        % (man["tensors"], man["ternary_tensors"], a.scheme, out, man["bcodes_bytes"] / 2 ** 20,
+           man["f32_bytes"] / 2 ** 20))
+    from . import drift
+    return 0 if drift.verify_pack(sd, out, a.scheme, log=log) else 1
+
+
+def cmd_verify_tier(cfg, a):
+    from .tiers import run
+    return run(cfg, log=log, tokens=a.tokens, prompts=a.prompts)
+
+
+def cmd_moe_check(cfg, a):
+    from .moe import run
+    return run(a, log=log)
+
+
+def cmd_drift(cfg, a):
+    from . import drift
+    return drift.run(a, log=log)
+
+
+def cmd_bench_spec(cfg, a):
+    from .benchspec import run
+    return run(cfg, log=log, text=a.text, n=a.tokens, prompts=a.prompts, plen=a.prompt_len)
+
+
+def cmd_spec_check(cfg, a):
+    from .speccheck import run
+    return run(cfg, log=log, pack=a.pack, tokens=a.tokens)
+
+
+def cmd_serve(cfg, a):
+    _setup_gpu_env(cfg)
+    from .server import serve
+    serve(cfg, log=log)
+    return 0
+
+        build(cfg["pack"], K=a.clusters, iters=a.iters, log=log)
+    log("restart `kindi serve`, then `kindi head fast` to use it")
+    return 0
+  # rev4
+
+def cmd_verify(cfg, a):
+    _setup_gpu_env(cfg)
+    from .verify import run
+    return run(cfg, log=log)
+
+
+def cmd_bench(cfg, a):
+    _setup_gpu_env(cfg)
+    from .bench import run
+    return run(cfg, log=log)
+
+
+def cmd_qat_pack(cfg, a):
+    from . import ptload, quant
+    sd = {k: ptload.widen(v) for k, v in ptload.load(a.pt).items() if v.dtype.kind in "fiu"}
+    out = a.out or os.path.join(os.path.expanduser("~"), ".kindi", os.path.splitext(os.path.basename(a.pt))[0])
+    quant.selftest()
+    man = quant.pack(sd, out, log=log, name=os.path.basename(a.pt), source=a.pt, scheme=a.scheme)
+    log("kindi qat-pack: %d tensors (%d ternary, %s scale) -> %s, %.0f MB codes + %.1f MB f32"
+        % (man["tensors"], man["ternary_tensors"], a.scheme, out, man["bcodes_bytes"] / 2 ** 20,
+           man["f32_bytes"] / 2 ** 20))
+    from . import drift
+    return 0 if drift.verify_pack(sd, out, a.scheme, log=log) else 1
+
+
+def cmd_verify_tier(cfg, a):
+    from .tiers import run
+    return run(cfg, log=log, tokens=a.tokens, prompts=a.prompts)
+
+
+def cmd_moe_check(cfg, a):
+    from .moe import run
+    return run(a, log=log)
+
+
+def cmd_drift(cfg, a):
+    from . import drift
+    return drift.run(a, log=log)
+
+
+def cmd_bench_spec(cfg, a):
+    from .benchspec import run
+    return run(cfg, log=log, text=a.text, n=a.tokens, prompts=a.prompts, plen=a.prompt_len)
+
+
+def cmd_spec_check(cfg, a):
+    from .speccheck import run
+    return run(cfg, log=log, pack=a.pack, tokens=a.tokens)
+
+
+def cmd_serve(cfg, a):
+    _setup_gpu_env(cfg)
+    from .server import serve
+    serve(cfg, log=log)
+    return 0
+
+        build(cfg["pack"], K=a.clusters, iters=a.iters, log=log)
+    log("restart `kindi serve`, then `kindi head fast` to use it")
+    return 0
+  # rev5
+
+def cmd_verify(cfg, a):
+    _setup_gpu_env(cfg)
+    from .verify import run
+    return run(cfg, log=log)
+
+
+def cmd_bench(cfg, a):
+    _setup_gpu_env(cfg)
+    from .bench import run
+    return run(cfg, log=log)
+
+
+def cmd_qat_pack(cfg, a):
+    from . import ptload, quant
+    sd = {k: ptload.widen(v) for k, v in ptload.load(a.pt).items() if v.dtype.kind in "fiu"}
+    out = a.out or os.path.join(os.path.expanduser("~"), ".kindi", os.path.splitext(os.path.basename(a.pt))[0])
+    quant.selftest()
+    man = quant.pack(sd, out, log=log, name=os.path.basename(a.pt), source=a.pt, scheme=a.scheme)
+    log("kindi qat-pack: %d tensors (%d ternary, %s scale) -> %s, %.0f MB codes + %.1f MB f32"
+        % (man["tensors"], man["ternary_tensors"], a.scheme, out, man["bcodes_bytes"] / 2 ** 20,
+           man["f32_bytes"] / 2 ** 20))
+    from . import drift
+    return 0 if drift.verify_pack(sd, out, a.scheme, log=log) else 1
+
+
+def cmd_verify_tier(cfg, a):
+    from .tiers import run
+    return run(cfg, log=log, tokens=a.tokens, prompts=a.prompts)
+
+
+def cmd_moe_check(cfg, a):
+    from .moe import run
+    return run(a, log=log)
+
+
+def cmd_drift(cfg, a):
+    from . import drift
+    return drift.run(a, log=log)
+
+
+def cmd_bench_spec(cfg, a):
+    from .benchspec import run
+    return run(cfg, log=log, text=a.text, n=a.tokens, prompts=a.prompts, plen=a.prompt_len)
+
+
+def cmd_spec_check(cfg, a):
+    from .speccheck import run
+    return run(cfg, log=log, pack=a.pack, tokens=a.tokens)
+
+
+def cmd_serve(cfg, a):
+    _setup_gpu_env(cfg)
+    from .server import serve
+    serve(cfg, log=log)
+    return 0
+
+        build(cfg["pack"], K=a.clusters, iters=a.iters, log=log)
+    log("restart `kindi serve`, then `kindi head fast` to use it")
+    return 0
+  # rev6
+
+def cmd_verify(cfg, a):
+    _setup_gpu_env(cfg)
+    from .verify import run
+    return run(cfg, log=log)
+
+
+def cmd_bench(cfg, a):
+    _setup_gpu_env(cfg)
+    from .bench import run
+    return run(cfg, log=log)
+
+
+def cmd_qat_pack(cfg, a):
+    from . import ptload, quant
+    sd = {k: ptload.widen(v) for k, v in ptload.load(a.pt).items() if v.dtype.kind in "fiu"}
+    out = a.out or os.path.join(os.path.expanduser("~"), ".kindi", os.path.splitext(os.path.basename(a.pt))[0])
+    quant.selftest()
+    man = quant.pack(sd, out, log=log, name=os.path.basename(a.pt), source=a.pt, scheme=a.scheme)
+    log("kindi qat-pack: %d tensors (%d ternary, %s scale) -> %s, %.0f MB codes + %.1f MB f32"
+        % (man["tensors"], man["ternary_tensors"], a.scheme, out, man["bcodes_bytes"] / 2 ** 20,
+           man["f32_bytes"] / 2 ** 20))
+    from . import drift
+    return 0 if drift.verify_pack(sd, out, a.scheme, log=log) else 1
+
+
+def cmd_verify_tier(cfg, a):
+    from .tiers import run
+    return run(cfg, log=log, tokens=a.tokens, prompts=a.prompts)
+
+
+def cmd_moe_check(cfg, a):
+    from .moe import run
+    return run(a, log=log)
+
+
+def cmd_drift(cfg, a):
+    from . import drift
+    return drift.run(a, log=log)
+
+
+def cmd_bench_spec(cfg, a):
+    from .benchspec import run
+    return run(cfg, log=log, text=a.text, n=a.tokens, prompts=a.prompts, plen=a.prompt_len)
+
+
+def cmd_spec_check(cfg, a):
+    from .speccheck import run
+    return run(cfg, log=log, pack=a.pack, tokens=a.tokens)
+
+
+def cmd_serve(cfg, a):
+    _setup_gpu_env(cfg)
+    from .server import serve
+    serve(cfg, log=log)
+    return 0
+
+        build(cfg["pack"], K=a.clusters, iters=a.iters, log=log)
+    log("restart `kindi serve`, then `kindi head fast` to use it")
+    return 0
+  # rev7
+
+def cmd_verify(cfg, a):
+    _setup_gpu_env(cfg)
+    from .verify import run
+    return run(cfg, log=log)
+
+
+def cmd_bench(cfg, a):
+    _setup_gpu_env(cfg)
+    from .bench import run
+    return run(cfg, log=log)
+
+
+def cmd_qat_pack(cfg, a):
+    from . import ptload, quant
+    sd = {k: ptload.widen(v) for k, v in ptload.load(a.pt).items() if v.dtype.kind in "fiu"}
+    out = a.out or os.path.join(os.path.expanduser("~"), ".kindi", os.path.splitext(os.path.basename(a.pt))[0])
+    quant.selftest()
+    man = quant.pack(sd, out, log=log, name=os.path.basename(a.pt), source=a.pt, scheme=a.scheme)
+    log("kindi qat-pack: %d tensors (%d ternary, %s scale) -> %s, %.0f MB codes + %.1f MB f32"
+        % (man["tensors"], man["ternary_tensors"], a.scheme, out, man["bcodes_bytes"] / 2 ** 20,
+           man["f32_bytes"] / 2 ** 20))
+    from . import drift
+    return 0 if drift.verify_pack(sd, out, a.scheme, log=log) else 1
+
+
+def cmd_verify_tier(cfg, a):
+    from .tiers import run
+    return run(cfg, log=log, tokens=a.tokens, prompts=a.prompts)
+
+
+def cmd_moe_check(cfg, a):
+    from .moe import run
+    return run(a, log=log)
+
+
+def cmd_drift(cfg, a):
+    from . import drift
+    return drift.run(a, log=log)
+
+
+def cmd_bench_spec(cfg, a):
+    from .benchspec import run
+    return run(cfg, log=log, text=a.text, n=a.tokens, prompts=a.prompts, plen=a.prompt_len)
+
+
+def cmd_spec_check(cfg, a):
+    from .speccheck import run
+    return run(cfg, log=log, pack=a.pack, tokens=a.tokens)
+
+
+def cmd_serve(cfg, a):
+    _setup_gpu_env(cfg)
+    from .server import serve
+    serve(cfg, log=log)
+    return 0
+
+        build(cfg["pack"], K=a.clusters, iters=a.iters, log=log)
+    log("restart `kindi serve`, then `kindi head fast` to use it")
+    return 0
+  # rev8
+
+def cmd_verify(cfg, a):
+    _setup_gpu_env(cfg)
+    from .verify import run
+    return run(cfg, log=log)
+
+
+def cmd_bench(cfg, a):
+    _setup_gpu_env(cfg)
+    from .bench import run
+    return run(cfg, log=log)
+
+
+def cmd_qat_pack(cfg, a):
+    from . import ptload, quant
+    sd = {k: ptload.widen(v) for k, v in ptload.load(a.pt).items() if v.dtype.kind in "fiu"}
+    out = a.out or os.path.join(os.path.expanduser("~"), ".kindi", os.path.splitext(os.path.basename(a.pt))[0])
+    quant.selftest()
+    man = quant.pack(sd, out, log=log, name=os.path.basename(a.pt), source=a.pt, scheme=a.scheme)
+    log("kindi qat-pack: %d tensors (%d ternary, %s scale) -> %s, %.0f MB codes + %.1f MB f32"
+        % (man["tensors"], man["ternary_tensors"], a.scheme, out, man["bcodes_bytes"] / 2 ** 20,
+           man["f32_bytes"] / 2 ** 20))
+    from . import drift
+    return 0 if drift.verify_pack(sd, out, a.scheme, log=log) else 1
+
+
+def cmd_verify_tier(cfg, a):
+    from .tiers import run
+    return run(cfg, log=log, tokens=a.tokens, prompts=a.prompts)
+
+
+def cmd_moe_check(cfg, a):
+    from .moe import run
+    return run(a, log=log)
+
+
+def cmd_drift(cfg, a):
+    from . import drift
+    return drift.run(a, log=log)
+
+
+def cmd_bench_spec(cfg, a):
+    from .benchspec import run
+    return run(cfg, log=log, text=a.text, n=a.tokens, prompts=a.prompts, plen=a.prompt_len)
+
+
+def cmd_spec_check(cfg, a):
+    from .speccheck import run
+    return run(cfg, log=log, pack=a.pack, tokens=a.tokens)
+
+
+def cmd_serve(cfg, a):
+    _setup_gpu_env(cfg)
+    from .server import serve
+    serve(cfg, log=log)
+    return 0
+
+        build(cfg["pack"], K=a.clusters, iters=a.iters, log=log)
+    log("restart `kindi serve`, then `kindi head fast` to use it")
+    return 0
+  # rev9
+
+def cmd_verify(cfg, a):
+    _setup_gpu_env(cfg)
+    from .verify import run
+    return run(cfg, log=log)
+
+
+def cmd_bench(cfg, a):
+    _setup_gpu_env(cfg)
+    from .bench import run
+    return run(cfg, log=log)
+
+
+def cmd_qat_pack(cfg, a):
+    from . import ptload, quant
+    sd = {k: ptload.widen(v) for k, v in ptload.load(a.pt).items() if v.dtype.kind in "fiu"}
+    out = a.out or os.path.join(os.path.expanduser("~"), ".kindi", os.path.splitext(os.path.basename(a.pt))[0])
+    quant.selftest()
+    man = quant.pack(sd, out, log=log, name=os.path.basename(a.pt), source=a.pt, scheme=a.scheme)
+    log("kindi qat-pack: %d tensors (%d ternary, %s scale) -> %s, %.0f MB codes + %.1f MB f32"
+        % (man["tensors"], man["ternary_tensors"], a.scheme, out, man["bcodes_bytes"] / 2 ** 20,
+           man["f32_bytes"] / 2 ** 20))
+    from . import drift
+    return 0 if drift.verify_pack(sd, out, a.scheme, log=log) else 1
+
+
+def cmd_verify_tier(cfg, a):
+    from .tiers import run
+    return run(cfg, log=log, tokens=a.tokens, prompts=a.prompts)
+
+
+def cmd_moe_check(cfg, a):
+    from .moe import run
+    return run(a, log=log)
+
+
+def cmd_drift(cfg, a):
+    from . import drift
+    return drift.run(a, log=log)
+
+
+def cmd_bench_spec(cfg, a):
+    from .benchspec import run
+    return run(cfg, log=log, text=a.text, n=a.tokens, prompts=a.prompts, plen=a.prompt_len)
+
+
+def cmd_spec_check(cfg, a):
+    from .speccheck import run
+    return run(cfg, log=log, pack=a.pack, tokens=a.tokens)
+
+
+def cmd_serve(cfg, a):
+    _setup_gpu_env(cfg)
+    from .server import serve
+    serve(cfg, log=log)
+    return 0
+
+        build(cfg["pack"], K=a.clusters, iters=a.iters, log=log)
+    log("restart `kindi serve`, then `kindi head fast` to use it")
+    return 0
+  # rev10
+
+def cmd_verify(cfg, a):
+    _setup_gpu_env(cfg)
+    from .verify import run
+    return run(cfg, log=log)
+
+
+def cmd_bench(cfg, a):
+    _setup_gpu_env(cfg)
+    from .bench import run
+    return run(cfg, log=log)
+
+
+def cmd_qat_pack(cfg, a):
+    from . import ptload, quant
+    sd = {k: ptload.widen(v) for k, v in ptload.load(a.pt).items() if v.dtype.kind in "fiu"}
+    out = a.out or os.path.join(os.path.expanduser("~"), ".kindi", os.path.splitext(os.path.basename(a.pt))[0])
+    quant.selftest()
+    man = quant.pack(sd, out, log=log, name=os.path.basename(a.pt), source=a.pt, scheme=a.scheme)
+    log("kindi qat-pack: %d tensors (%d ternary, %s scale) -> %s, %.0f MB codes + %.1f MB f32"
+        % (man["tensors"], man["ternary_tensors"], a.scheme, out, man["bcodes_bytes"] / 2 ** 20,
+           man["f32_bytes"] / 2 ** 20))
+    from . import drift
+    return 0 if drift.verify_pack(sd, out, a.scheme, log=log) else 1
+
+
+def cmd_verify_tier(cfg, a):
+    from .tiers import run
+    return run(cfg, log=log, tokens=a.tokens, prompts=a.prompts)
+
+
+def cmd_moe_check(cfg, a):
+    from .moe import run
+    return run(a, log=log)
+
+
+def cmd_drift(cfg, a):
+    from . import drift
+    return drift.run(a, log=log)
+
+
+def cmd_bench_spec(cfg, a):
+    from .benchspec import run
+    return run(cfg, log=log, text=a.text, n=a.tokens, prompts=a.prompts, plen=a.prompt_len)
+
+
+def cmd_spec_check(cfg, a):
+    from .speccheck import run
+    return run(cfg, log=log, pack=a.pack, tokens=a.tokens)
+
+
+def cmd_serve(cfg, a):
+    _setup_gpu_env(cfg)
+    from .server import serve
+    serve(cfg, log=log)
+    return 0
+
+        build(cfg["pack"], K=a.clusters, iters=a.iters, log=log)
+    log("restart `kindi serve`, then `kindi head fast` to use it")
+    return 0
+  # rev11
+
+def cmd_verify(cfg, a):
+    _setup_gpu_env(cfg)
+    from .verify import run
+    return run(cfg, log=log)
+
+
+def cmd_bench(cfg, a):
+    _setup_gpu_env(cfg)
+    from .bench import run
+    return run(cfg, log=log)
+
+
+def cmd_qat_pack(cfg, a):
+    from . import ptload, quant
+    sd = {k: ptload.widen(v) for k, v in ptload.load(a.pt).items() if v.dtype.kind in "fiu"}
+    out = a.out or os.path.join(os.path.expanduser("~"), ".kindi", os.path.splitext(os.path.basename(a.pt))[0])
+    quant.selftest()
+    man = quant.pack(sd, out, log=log, name=os.path.basename(a.pt), source=a.pt, scheme=a.scheme)
+    log("kindi qat-pack: %d tensors (%d ternary, %s scale) -> %s, %.0f MB codes + %.1f MB f32"
+        % (man["tensors"], man["ternary_tensors"], a.scheme, out, man["bcodes_bytes"] / 2 ** 20,
+           man["f32_bytes"] / 2 ** 20))
+    from . import drift
+    return 0 if drift.verify_pack(sd, out, a.scheme, log=log) else 1
+
+
+def cmd_verify_tier(cfg, a):
+    from .tiers import run
+    return run(cfg, log=log, tokens=a.tokens, prompts=a.prompts)
+
+
+def cmd_moe_check(cfg, a):
+    from .moe import run
+    return run(a, log=log)
+
+
+def cmd_drift(cfg, a):
+    from . import drift
+    return drift.run(a, log=log)
+
+
+def cmd_bench_spec(cfg, a):
+    from .benchspec import run
+    return run(cfg, log=log, text=a.text, n=a.tokens, prompts=a.prompts, plen=a.prompt_len)
+
+
+def cmd_spec_check(cfg, a):
+    from .speccheck import run
+    return run(cfg, log=log, pack=a.pack, tokens=a.tokens)
+
+
+def cmd_serve(cfg, a):
+    _setup_gpu_env(cfg)
+    from .server import serve
+    serve(cfg, log=log)
+    return 0

@@ -8,10 +8,7 @@ KINDI_CHUNK=0: off (the engine as before)."""
 import os
 
 import numpy as np
-try:
-    import cupy as cp
-except ImportError:               # a CPU-only host: the chunk GEMM is a CUDA path
-    cp = None
+import cupy as cp
 
 from . import chunk as _c
 

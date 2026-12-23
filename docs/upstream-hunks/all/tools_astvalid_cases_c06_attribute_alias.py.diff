@@ -1,0 +1,14 @@
+diff --git a/tools/astvalid/cases/c06_attribute_alias.py b/tools/astvalid/cases/c06_attribute_alias.py
+deleted file mode 100644
+index 2eeae34..0000000
+--- a/tools/astvalid/cases/c06_attribute_alias.py
++++ /dev/null
+@@ -1,8 +0,0 @@
+-"""An attribute read into a name, then the attribute rewritten."""
+-class Box:
+-    pass
+-
+-box = Box()
+-box.n = 1
+-read = box.n
+-box.n = "one"

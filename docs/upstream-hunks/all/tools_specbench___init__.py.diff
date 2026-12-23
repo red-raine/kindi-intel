@@ -1,0 +1,7 @@
+diff --git a/tools/specbench/__init__.py b/tools/specbench/__init__.py
+deleted file mode 100644
+index 37ae3e4..0000000
+--- a/tools/specbench/__init__.py
++++ /dev/null
+@@ -1 +0,0 @@
+-"""Probes for the speculative decode path: pass cost, snapshot cost, rollback cost (see docs/SPEC-RESEARCH-2026-11-13.md)."""

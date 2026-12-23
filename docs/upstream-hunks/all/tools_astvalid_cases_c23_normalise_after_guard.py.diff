@@ -1,0 +1,13 @@
+diff --git a/tools/astvalid/cases/c23_normalise_after_guard.py b/tools/astvalid/cases/c23_normalise_after_guard.py
+deleted file mode 100644
+index 2715310..0000000
+--- a/tools/astvalid/cases/c23_normalise_after_guard.py
++++ /dev/null
+@@ -1,7 +0,0 @@
+-"""A guard describes the incoming value; assigning replaces it rather than reading it again."""
+-
+-
+-def normalise(prompt):
+-    if isinstance(prompt, str):
+-        prompt = [prompt]
+-    return prompt

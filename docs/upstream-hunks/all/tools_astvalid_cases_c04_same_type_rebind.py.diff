@@ -1,0 +1,10 @@
+diff --git a/tools/astvalid/cases/c04_same_type_rebind.py b/tools/astvalid/cases/c04_same_type_rebind.py
+deleted file mode 100644
+index 7c6bdf0..0000000
+--- a/tools/astvalid/cases/c04_same_type_rebind.py
++++ /dev/null
+@@ -1,4 +0,0 @@
+-"""Rebinding within one type is not a contradiction."""
+-x = 1
+-x = 2
+-x = int("3")

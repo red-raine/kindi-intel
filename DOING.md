@@ -22,3 +22,31 @@
 - [ ] Infra: Colab CLI+OAuth bootstrap (preferred now), document Modal/Kaggle routing, keep Paperspace optional (Pro likely low ROI per `docs/ADVANCED-EXPERIMENTS-2026.md`)
 - [ ] Survey KV-cache quantization/context expansion (QVAC TurboQuant/ICLR 2026) for capacity experiments, gated
 - [ ] Extend `tools.autoresearch_eval`/gates as needed and run smallest falsifiers (H3/H4)
+
+
+## 2026-11-15 session (merge-friendliness/wiki/env discovery)
+- [x] Verified baseline: `python -m tools.selftest` → 133 ok, 1 skipped, 0 failed (RC 0). No new commits/push.
+- [x] Probed `zcoder@lyre` (N100, 4C AVX2, Docker 29.6.2, docker smoke OK) and inventoried `B:\datasets` for on-policy/spec candidates; documented in `docs/env-and-dataset-findings-2026-11-15.md`.
+- [x] Authored `docs/phase0-triage-and-experiment-plan-2026-11-15.md`, `docs/MERGE-AND-REFACTOR-STRATEGY.md`, and wiki (`docs/wiki/README.md`, `docs/wiki/codebase-inventory.md`) with file-by-file grouped inventory and C/Rust/Python triage (planning only; no mass rename, no whole-repo rewrite).
+- [x] Cache hunk-intent signoff (provisional) documented in `docs/cache-hunk-signoff-2026-11-15.md` (fork spec_* retained; upstream turn-save/session intents adopted/adapted; runtime gates pending).
+- [x] Initial core hunk matrices captured in `docs/phase0-core-hunk-matrices-2026-11-15.md` (spec/cpu/engine/convert/server/moe; spec/cpu @@-level done).
+- [x] `@@`-level annotations produced for `kindi/spec.py` (41) and `kindi/cpu.py` (9): `docs/phase0-spec-cpu-hunk-annotations-2026-11-15.md`.
+- [x] Continued research/planning: 2026 spec-decoding findings + convert/server `@@` annotations + staged-assets inventory + specbench/lyre-docker protocol docs.
+- [x] Executed expanded CPU experiments: `spec-check` PASS + 7 `bench-spec` runs (bonsai-1.7b/2b-v2, multiple corpora/offsets) with token-identical outputs and domain/variance analysis; logged in `docs/experiments/spec-ngram-cpu-bonsai2b-2026-11-15.md`.
+- [x] Intel iGPU/NPU track researched (ZLUDA vs SYCL/oneAPI vs OpenVINO GenAI) and captured in `docs/intel-gpu-openvino-zluda-research-2026.md`; planning-only dataset sample manifest added at `docs/dataset-manifests/onpolicy-candidates-sample-2026-11-15.json`.
+- [x] Dataset/training-source research captured in `docs/dataset-and-training-sources-2026-11-15.md` (HF distillation/agentic/coding/rlreason collections + local tool-call/code findings; on-policy/gated plan).
+- [x] ASTRA-SFT-1k added to dataset/training source plan (`docs/dataset-and-training-sources-2026-11-15.md`).
+- [x] Added UltraData-SFT-2605 / Superior-Reasoning-SFT-gpt-oss-120b / KodCode-V1-SFT-R1 / opc-sft-stage2 to dataset plan and authored `docs/speculative-drafter-ecosystem-research-2026-11-15.md` (Bonsai DSpark/MTP findings, on-policy + gating implications).
+- [x] Plans updated with Qwen/QwQ per-target draft example (`tugstugi/Qwen2.5-Coder-0.5B-QwQ-draft`) in `docs/speculative-drafter-ecosystem-research-2026-11-15.md`.
+
+- [~] Phase 0 core reconcile remains per-hunk/capability-preserving: `cache.py` intent signoff pending; `spec.py`/`cpu.py`/`engine.py`/`convert.py`/`server.py` matrices+safe slices pending; staged mtp/dspine/moe_cpu/spm/CUDA assets unwired/default-off.
+- [ ] "Fix running experiments": no active runs/logs/PIDs identified (need host/command/container/log/failure details).
+- [ ] Asset/hardware-gated next: token-identical + specbench on-policy baselines (95% block-bootstrap CI), 80% n-gram spec iteration, lyre Docker harness, OpenVINO GenAI (Toolkit/GenAI) on i9 Ultra, TokenSkipping A/B, P2 functional screen.
+- [ ] `@@`-level annotations for `kindi/convert.py`/`kindi/server.py`; identify low-risk guardable slices.
+
+- [x] Built/executed `tools/specbench_cpu_harness.py` for deterministic paired-bootstrap CI measurements; added 2x12-window runs (spec.py, README) with token-identical outputs and documented results.
+- [x] Lyre prep executed (sync/extract/pack/image cache); native venv numpy install timed out — benchmark run pending. Continued local harness experiments (RSI sample) and documentation.
+
+- [x] Researched `paragontasx/ferro` (N100 iGPU/OpenCL GGUF engine) and wrote `docs/research-ferro-lyre-inference-2026-11-15.md` with applicability, Lyre profile, hypotheses (H-L1..H-L6), and next actions.
+- [x] Executed Lyre docker harness run (bonsai-1.7b, spec.py, 8w, OMP=4): 62/107 acc 0.579, agg 0.987x, 8/8 identical. Added local harness runs (cache.py, 1.7b README) and lookup probe; patched harness with robust stats (median/trimmed).
+- [ ] Pending: collect/complete Lyre OpenCL ICD probe (`clinfo`), resync patched harness to Lyre, run CPU pinning/thread matrix, evaluate ferro build/run on supported GGUF if CL available.

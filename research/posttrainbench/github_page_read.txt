@@ -1,0 +1,23 @@
+GitHub repo landing-page read this session: https://github.com/aisa-group/PostTrainBench
+
+Page title (curl of repo landing page):
+"Measuring how well CLI agents like Claude Code or Codex CLI can post-train base LLMs on a single H100 GPU in 10 hours"
+
+Tag-frequency counts on the landing page (repo HTML, grep, case-insensitive):
+PostTrain 151
+agent 147
+codex 34
+post-train 32
+benchmark 28
+Claude Code 23
+CLI agent 17
+posttrain 21
+Post-Train 10
+AGENT 10
+
+Interpretation recorded this session:
+- The page title frames the repo more like a CLI-agent post-training task/benchmark than a generic artifact eval module.
+- The tag counts are consistent with that framing: heavily about post-training via CLI agents, with benchmark present but not dominant on the landing page.
+- This is enough to keep the item gated and to treat the next read as the decision point.
+
+Save path: research/posttrainbench/github_page_read.txt + research/posttrainbench/plan.md

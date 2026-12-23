@@ -1,0 +1,10 @@
+diff --git a/tools/astvalid/cases/c05_param_then_int.py b/tools/astvalid/cases/c05_param_then_int.py
+deleted file mode 100644
+index 0795e18..0000000
+--- a/tools/astvalid/cases/c05_param_then_int.py
++++ /dev/null
+@@ -1,4 +0,0 @@
+-"""A parameter has no definite type; one later claim is enough."""
+-def f(param):
+-    param = 1
+-    return param

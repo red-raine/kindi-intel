@@ -1,0 +1,7 @@
+diff --git a/tools/moe_requant/__init__.py b/tools/moe_requant/__init__.py
+deleted file mode 100644
+index ec4f530..0000000
+--- a/tools/moe_requant/__init__.py
++++ /dev/null
+@@ -1 +0,0 @@
+-"""What the engine's ternary re-quantisation costs a non-ternary model, measured on the reference forward."""

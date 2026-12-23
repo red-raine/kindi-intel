@@ -1,0 +1,10 @@
+diff --git a/tools/astvalid/cases/c21_alias_annotation.py b/tools/astvalid/cases/c21_alias_annotation.py
+deleted file mode 100644
+index 2060145..0000000
+--- a/tools/astvalid/cases/c21_alias_annotation.py
++++ /dev/null
+@@ -1,4 +0,0 @@
+-"""An annotated name, an alias of it, and a value that breaks the annotation."""
+-limit: int = 10
+-alias = limit
+-alias = "fast"

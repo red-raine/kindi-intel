@@ -1,0 +1,11 @@
+diff --git a/tools/prepost/__main__.py b/tools/prepost/__main__.py
+deleted file mode 100644
+index cf6028f..0000000
+--- a/tools/prepost/__main__.py
++++ /dev/null
+@@ -1,5 +0,0 @@
+-import sys
+-from tools.prepost.run import run_cli
+-
+-if __name__ == "__main__":
+-    raise SystemExit(run_cli(sys.argv[1:]))

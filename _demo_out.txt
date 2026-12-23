@@ -1,0 +1,53 @@
+=== arms identical on every stored item field (seconds excluded)? ===
+any per-item difference: 0
+
+ids order equal: True
+dataset_sha256 equal: True
+flags equal: True
+pack equal: True
+ntokens equal: True ntokens 20 20
+ctx equal: True ctx 57 57
+seconds: control 512.4363839626312 baseline 539.1253156661987
+
+=== per-item right/wrong demo, first 6 rows (ASCII-safe) ===
+---- reason-0158 ----
+category: reasoning_outcome
+prompt: If today is Monday, what day is it 2 days later? Answer with the day name only.
+actual output (ascii-safe): ousous(handleousousousousousousous(handle(handle(handle(handle(handle(handle?_ACL(handle_ACL
+detail: got='ousous(handleousousousousousousous(handle(handle(handle(handle(handle(handle司_ACL(handle_ACL' want='Wednesday'
+
+---- action-0048 ----
+category: action_json
+prompt: Return ONLY valid JSON: {"action":"transfer","from":"bob","amount":5}
+actual output (ascii-safe):  ("<cores Vest ("<_xt_xt_xt_xt_xt_xt_xt?_xt_xt??? Vaults Vaults Vaults
+detail: no_json
+
+---- code-0202 ----
+category: code
+prompt: Complete the Python function. Return only code.
+
+def is_even(n):
+    return
+actual output (ascii-safe): .ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER
+detail: test0 got=None want=True
+
+---- reason-0044 ----
+category: reasoning_outcome
+prompt: List reasoning briefly: what is the next number in the sequence 2,4,6,...,18? Answer with the number only.
+actual output (ascii-safe): _reg_reg_reg_reg_reg_NET_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg
+detail: got='_reg_reg_reg_reg_reg_NET_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg' want='20'
+
+---- arith-0235 ----
+category: arithmetic
+prompt: Compute step by step and give only the final number.
+Question: 518 - 398 = ?
+actual output (ascii-safe): .getTitle?.getTitle???.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle?.getTitle.getTitle??
+detail: got=None want='120'
+
+---- arith-0226 ----
+category: arithmetic
+prompt: Compute step by step and give only the final number.
+Question: 766 * 23 - 399 = ?
+actual output (ascii-safe): ????????????????????
+detail: got=None want='17219'
+

@@ -1,0 +1,10 @@
+diff --git a/tools/astvalid/cases/c08_clean_tuple.py b/tools/astvalid/cases/c08_clean_tuple.py
+deleted file mode 100644
+index 049c734..0000000
+--- a/tools/astvalid/cases/c08_clean_tuple.py
++++ /dev/null
+@@ -1,4 +0,0 @@
+-"""The same unpack, consistent."""
+-a, b = 1, 2
+-a = 3
+-b = 4

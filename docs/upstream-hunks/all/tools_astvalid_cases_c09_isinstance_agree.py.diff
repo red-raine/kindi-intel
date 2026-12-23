@@ -1,0 +1,12 @@
+diff --git a/tools/astvalid/cases/c09_isinstance_agree.py b/tools/astvalid/cases/c09_isinstance_agree.py
+deleted file mode 100644
+index e775761..0000000
+--- a/tools/astvalid/cases/c09_isinstance_agree.py
++++ /dev/null
+@@ -1,6 +0,0 @@
+-"""A narrowing guard and a literal agree."""
+-def f(value):
+-    if isinstance(value, int):
+-        alias = value
+-        alias = 2
+-    return alias

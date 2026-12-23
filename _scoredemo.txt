@@ -1,0 +1,185 @@
+=== score code end to end on the 20 arm005 outputs ===
+claim under audit: all zeros is a scoring/code bug, not a model failure
+
+---- reason-0158 ----
+prompt: If today is Monday, what day is it 2 days later? Answer with the day name only.
+actual output (ascii-safe): ousous(handleousousousousousousous(handle(handle(handle(handle(handle(handle?_ACL(handle_ACL
+score_outcome -> {'passed': False, 'detail': "got='ousous(handleousousousousousousous(handle(handle(handle(handle(handle(handle司_ACL(handle_ACL' want='None'", 'type': 'exact_text'}
+stored detail: got='ousous(handleousousousousousousous(handle(handle(handle(handle(handle(handle司_ACL(handle_ACL' want='Wednesday'
+re-derived want (exact_text): Wednesday
+
+---- action-0048 ----
+prompt: Return ONLY valid JSON: {"action":"transfer","from":"bob","amount":5}
+actual output (ascii-safe):  ("<cores Vest ("<_xt_xt_xt_xt_xt_xt_xt?_xt_xt??? Vaults Vaults Vaults
+score_outcome -> {'passed': False, 'detail': 'no_json', 'type': 'json_eq'}
+stored detail: no_json
+action= transfer
+from= bob
+amount= 5
+
+---- code-0202 ----
+prompt: Complete the Python function. Return only code.
+
+def is_even(n):
+    return
+actual output (ascii-safe): .ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER
+score_outcome -> {'passed': False, 'detail': 'no_function', 'type': 'python_exec'}
+stored detail: test0 got=None want=True
+prompt tail: thon function. Return only code.
+
+def is_even(n):
+    return
+
+---- reason-0044 ----
+prompt: List reasoning briefly: what is the next number in the sequence 2,4,6,...,18? Answer with the number only.
+actual output (ascii-safe): _reg_reg_reg_reg_reg_NET_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg
+score_outcome -> {'passed': False, 'detail': "got='_reg_reg_reg_reg_reg_NET_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg' want='None'", 'type': 'exact_text'}
+stored detail: got='_reg_reg_reg_reg_reg_NET_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg_reg' want='20'
+re-derived want (exact_text): None
+
+---- arith-0235 ----
+prompt: Compute step by step and give only the final number.
+Question: 518 - 398 = ?
+actual output (ascii-safe): .getTitle?.getTitle???.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle?.getTitle.getTitle??
+score_outcome -> {'passed': False, 'detail': "got=None want='None'", 'type': 'number'}
+stored detail: got=None want='120'
+re-derived want (number): 120
+
+---- arith-0226 ----
+prompt: Compute step by step and give only the final number.
+Question: 766 * 23 - 399 = ?
+actual output (ascii-safe): ????????????????????
+score_outcome -> {'passed': False, 'detail': "got=None want='None'", 'type': 'number'}
+stored detail: got=None want='17219'
+re-derived want (number): 17219
+
+---- code-0028 ----
+prompt: Complete the Python function. Return only code.
+
+def sum3(a, b, c):
+    return
+actual output (ascii-safe): .ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER
+score_outcome -> {'passed': False, 'detail': 'no_function', 'type': 'python_exec'}
+stored detail: test0 got=None want=6
+prompt tail: n function. Return only code.
+
+def sum3(a, b, c):
+    return
+
+---- action-0066 ----
+prompt: Return ONLY valid JSON: {"action":"set","count":18}
+actual output (ascii-safe): ISEISE_xtISE_xt_xtISE_xtISE_xt_xt_xtcores_xt??????
+score_outcome -> {'passed': False, 'detail': 'no_json', 'type': 'json_eq'}
+stored detail: no_json
+action= set
+count= 18
+
+---- arith-0018 ----
+prompt: Compute step by step and give only the final number.
+Question: 697 + 709 = ?
+actual output (ascii-safe): .getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle?.getTitle
+score_outcome -> {'passed': False, 'detail': "got=None want='None'", 'type': 'number'}
+stored detail: got=None want='1406'
+re-derived want (number): 1406
+
+---- action-0106 ----
+prompt: Return ONLY valid JSON: {"action":"set","count":13}
+actual output (ascii-safe): ISEISEISE VestISEISEISEISEISE Vest Vest Vest VestISE Vest Vest Vest_xt Vest_xt
+score_outcome -> {'passed': False, 'detail': 'no_json', 'type': 'json_eq'}
+stored detail: no_json
+action= set
+count= 13
+
+---- code-0208 ----
+prompt: Complete the Python function. Return only code.
+
+def sum3(a, b, c):
+    return
+actual output (ascii-safe): .ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER
+score_outcome -> {'passed': False, 'detail': 'no_function', 'type': 'python_exec'}
+stored detail: test0 got=None want=6
+prompt tail: n function. Return only code.
+
+def sum3(a, b, c):
+    return
+
+---- code-0116 ----
+prompt: Complete the Python function. Return only code.
+
+def max2(a, b):
+    if a >= b:
+        return a
+    return
+actual output (ascii-safe): _EPS_EPS.ENTER_EPS_EPS_EPS_EPS.ENTER_EPS.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER_EPS.ENTER.ENTER_EPS_EPS
+score_outcome -> {'passed': False, 'detail': 'no_function', 'type': 'python_exec'}
+stored detail: exec:name 'return_EPS_EPS' is not defined
+prompt tail: 
+
+def max2(a, b):
+    if a >= b:
+        return a
+    return
+
+---- arith-0159 ----
+prompt: Compute step by step and give only the final number.
+Question: (377 + 849) * 42 = ?
+actual output (ascii-safe): .getTitle.getTitle?????.getTitle.getTitle.getTitle.getTitle??.getTitle.getTitle???.getTitle.getTitle
+score_outcome -> {'passed': False, 'detail': "got=None want='None'", 'type': 'number'}
+stored detail: got=None want='51492'
+re-derived want (number): 51492
+
+---- arith-0105 ----
+prompt: Compute step by step and give only the final number.
+Question: (811 + 199) * 21 = ?
+actual output (ascii-safe): Enter.getTitle??????????????????
+score_outcome -> {'passed': False, 'detail': "got=None want='None'", 'type': 'number'}
+stored detail: got=None want='21210'
+re-derived want (number): 21210
+
+---- arith-0188 ----
+prompt: Compute step by step and give only the final number.
+Question: 211 * 19 = ?
+actual output (ascii-safe): Enter?EnterEnterEnter?.getTitleEnter????????????
+score_outcome -> {'passed': False, 'detail': "got=None want='None'", 'type': 'number'}
+stored detail: got=None want='4009'
+re-derived want (number): 4009
+
+---- reason-0094 ----
+prompt: If today is Monday, what day is it 2 days later? Answer with the day name only.
+actual output (ascii-safe): ousous(handleousousousousousousous(handle(handle(handle(handle(handle(handle?_ACL(handle_ACL
+score_outcome -> {'passed': False, 'detail': "got='ousous(handleousousousousousousous(handle(handle(handle(handle(handle(handle司_ACL(handle_ACL' want='None'", 'type': 'exact_text'}
+stored detail: got='ousous(handleousousousousousousous(handle(handle(handle(handle(handle(handle司_ACL(handle_ACL' want='Wednesday'
+re-derived want (exact_text): Wednesday
+
+---- arith-0240 ----
+prompt: Compute step by step and give only the final number.
+Question: 399 + 640 = ?
+actual output (ascii-safe): ??????Enter?????????????
+score_outcome -> {'passed': False, 'detail': "got=None want='None'", 'type': 'number'}
+stored detail: got=None want='1039'
+re-derived want (number): 1039
+
+---- arith-0068 ----
+prompt: Compute step by step and give only the final number.
+Question: 953 * 21 = ?
+actual output (ascii-safe): .getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle.getTitle
+score_outcome -> {'passed': False, 'detail': "got=None want='None'", 'type': 'number'}
+stored detail: got=None want='20013'
+re-derived want (number): 20013
+
+---- arith-0023 ----
+prompt: Compute step by step and give only the final number.
+Question: (794 - 46) + 10 = ?
+actual output (ascii-safe): Enter??????????????.getTitle????
+score_outcome -> {'passed': False, 'detail': "got=None want='None'", 'type': 'number'}
+stored detail: got=None want='758'
+re-derived want (number): 758
+
+---- arith-0040 ----
+prompt: Compute step by step and give only the final number.
+Question: 722 * 75 - 756 = ?
+actual output (ascii-safe): .getTitle???????????????????
+score_outcome -> {'passed': False, 'detail': "got=None want='None'", 'type': 'number'}
+stored detail: got=None want='53394'
+re-derived want (number): 53394
+

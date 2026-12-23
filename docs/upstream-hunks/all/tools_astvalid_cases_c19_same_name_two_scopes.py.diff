@@ -1,0 +1,17 @@
+diff --git a/tools/astvalid/cases/c19_same_name_two_scopes.py b/tools/astvalid/cases/c19_same_name_two_scopes.py
+deleted file mode 100644
+index 3355970..0000000
+--- a/tools/astvalid/cases/c19_same_name_two_scopes.py
++++ /dev/null
+@@ -1,11 +0,0 @@
+-"""The same local name in two functions is two locations."""
+-
+-
+-def first():
+-    item = 1
+-    return item
+-
+-
+-def second():
+-    item = "one"
+-    return item

@@ -1,0 +1,10 @@
+diff --git a/tools/astvalid/cases/c12_for_loop_clean.py b/tools/astvalid/cases/c12_for_loop_clean.py
+deleted file mode 100644
+index eedd6cc..0000000
+--- a/tools/astvalid/cases/c12_for_loop_clean.py
++++ /dev/null
+@@ -1,4 +0,0 @@
+-"""An iteration variable, and a running total that never changes type."""
+-total = 0
+-for i in range(3):
+-    total = total + i

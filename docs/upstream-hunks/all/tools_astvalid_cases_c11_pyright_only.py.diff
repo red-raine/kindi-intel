@@ -1,0 +1,15 @@
+diff --git a/tools/astvalid/cases/c11_pyright_only.py b/tools/astvalid/cases/c11_pyright_only.py
+deleted file mode 100644
+index 6782c97..0000000
+--- a/tools/astvalid/cases/c11_pyright_only.py
++++ /dev/null
+@@ -1,9 +0,0 @@
+-"""A class attribute's declared type: stated in the class body, not at this assignment."""
+-
+-
+-class Counter:
+-    count: int
+-
+-
+-counter = Counter()
+-counter.count = "many"

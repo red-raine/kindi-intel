@@ -1,0 +1,7 @@
+diff --git a/tools/datahub/__init__.py b/tools/datahub/__init__.py
+deleted file mode 100644
+index 5d017a3..0000000
+--- a/tools/datahub/__init__.py
++++ /dev/null
+@@ -1 +0,0 @@
+-"""Streaming data gate and byte-shard builder for CPU training corpora."""

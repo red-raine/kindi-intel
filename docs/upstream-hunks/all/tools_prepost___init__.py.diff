@@ -1,0 +1,7 @@
+diff --git a/tools/prepost/__init__.py b/tools/prepost/__init__.py
+deleted file mode 100644
+index c84d268..0000000
+--- a/tools/prepost/__init__.py
++++ /dev/null
+@@ -1 +0,0 @@
+-from tools.prepost.run_impl import run_cli, summarize, compare_runs, selftest

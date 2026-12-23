@@ -1,0 +1,156 @@
+diff --git a/docs/INSTALL.md b/docs/INSTALL.md
+index aefe861..f77b56a 100644
+--- a/docs/INSTALL.md
++++ b/docs/INSTALL.md
+@@ -6,10 +6,19 @@ output against llama.cpp and starts the servers as services.
+ 
+ ```bash
+ curl -fsSL https://amirhusain.com/kindi/install.sh | bash
+ ```
+ 
++On Windows 10 or 11, use the PowerShell installer instead. It sets up WSL2 and then runs this installer inside it
++(see [WINDOWS.md](WINDOWS.md)):
++
++```powershell
++irm https://amirhusain.com/kindi/install.ps1 | iex
++```
++For Docker Compose, Podman, servers and automated installs, there are also ready-made images (no build):
++[CONTAINERS.md](CONTAINERS.md). The installer builds the same images on your computer.
++
+ To see each step and each command before anything changes, do a dry run first:
+ 
+ ```bash
+ curl -fsSL https://amirhusain.com/kindi/install.sh | bash -s -- --dry-run
+ ```
+@@ -18,30 +27,30 @@ curl -fsSL https://amirhusain.com/kindi/install.sh | bash -s -- --dry-run
+ 
+ Download the script, compare its sha256 with the value below, read it, and then run it:
+ 
+ ```bash
+ curl -fsSLO https://amirhusain.com/kindi/install.sh
+-echo "4079515dd373384cd4e68e8a747ba9e667bf36d81ac3132f87886273ae96d38a  install.sh" | sha256sum -c -
++echo "ec0f3f19cf5c5c2d6f0f660db1efb9a6e289a4cfaf0a7c8decfb996f5e4471dc  install.sh" | sha256sum -c -
+ bash install.sh --dry-run
+ bash install.sh
+ ```
+ 
+ | File | sha256 |
+ |---|---|
+-| `install.sh` (Kindi 0.3.0) | `4079515dd373384cd4e68e8a747ba9e667bf36d81ac3132f87886273ae96d38a` |
++| `install.sh` (Kindi 0.6.0) | `ec0f3f19cf5c5c2d6f0f660db1efb9a6e289a4cfaf0a7c8decfb996f5e4471dc` |
+ 
+ If `sha256sum -c` does not print `install.sh: OK`, do not run the script. The same script is in the repository root
+-and in the 0.3.0 release.
++and in the 0.6.0 release.
+ 
+ ## What it does
+ 
+ | Step | What it does | sudo |
+ |---|---|---|
+-| 1. Check the machine | Linux x86-64, RAM, free disk, each NVIDIA GPU with its compute capability, and each AMD RDNA3 GPU. No GPU: the CPU engine. | no |
++| 1. Check the machine | Linux x86-64, RAM, free disk, each NVIDIA GPU with its compute capability, and each AMD RDNA3 or RDNA 3.5 GPU. No GPU: the CPU engine. | no |
+ | 2. Docker and GPU access | Finds Docker, and the NVIDIA Container Toolkit or the AMD devices `/dev/kfd` and `/dev/dri`. If something is missing, it asks before it installs it (apt). Without the toolkit, it gives the container the NVIDIA devices and the driver libraries directly. | only to install |
+ | 3. Select the setup | Shows each setup for this computer, the recommended one first, and asks which one (below). | no |
+-| 4. Build the image | Builds `kindi:0.3.0` (CUDA 10.2) or `kindi-rocm:0.3.0` (ROCm 6.3) from the release source, and checks that the Kindi modules load. A re-run with the same source does not build again. | no |
++| 4. Build the image | Builds `kindi:0.6.0` (CUDA 10.2), `kindi-rocm:0.6.0` (ROCm 6.3, RDNA3) or `kindi-rocm7:0.6.0` (ROCm 7, RDNA 3.5) from the release source, and checks that the Kindi modules load. A re-run with the same source does not build again. | no |
+ | 5. Download the models | Downloads each GGUF from Hugging Face. The sha256 must match the value in the script (table below). | no |
+ | 6. Convert and verify | `kindi convert`, then `kindi verify` one time for each model on each kind of card. | no |
+ | 7. Start the servers | One Docker container for each server, with `--restart unless-stopped`, on `127.0.0.1`. It waits until each `/health` answers. | no |
+ 
+ At the end it shows each server's address, model, context and the speed of the check, and the settings for OpenAI
+@@ -85,10 +94,11 @@ To select without questions, add `--auto`: the installer takes the recommended s
+ | One Quadro K1200 4 GB | 9B | Nemotron, 4B, 2B, 2B on the CPU |
+ | Two Quadro K1200 4 GB | 27B split over both cards (tensor parallel) | Nemotron split over both cards; 9B, Nemotron, 4B or 2B on each card; 2B on the CPU |
+ | GeForce GTX 1080 8 GB | 27B | Nemotron, 9B, 4B, 2B, 2B on the CPU |
+ | GeForce RTX 3060 / 3080 (sm_86, 9.5 GB or more) | 27B with tensor cores and the 2B draft model | Nemotron, 9B, 4B, 2B, 2B on the CPU |
+ | AMD Radeon 780M (gfx1103) | 27B | Nemotron, 2B, 2B on the CPU |
++| AMD RDNA 3.5: Radeon 840M (gfx1152), Radeon 8060S (gfx1151) | 27B (12 GB of graphics memory or more) | 9B, 4B, 2B, 2B on the CPU |
+ | Two or more GPUs that do not split one model | the best model on every GPU, one server each | each setup of each card |
+ 
+ | Profile | Cards | Context asked |
+ |---|---|---|
+ | cpu | no GPU, or `--gpu cpu` | 24,576 |
+@@ -96,17 +106,19 @@ To select without questions, add `--auto`: the installer takes the recommended s
+ | maxwell | other cards below sm_61 or below 7.5 GB | 24,576 |
+ | k1200x2 | two cards of 3.8 GB or more, sm_50-sm_60 | 24,576 |
+ | pascal8 | sm_61 or newer, 7.5 GB or more | 65,536 |
+ | tc | sm_80 or newer, 9.5 GB or more | 131,072 |
+ | rocm-gfx1103 | AMD Radeon 780M | 24,576 |
++| rocm-gfx1151, rocm-gfx1152 | AMD Radeon 8060S, Radeon 840M (RDNA 3.5) | 24,576 |
+ 
+ Nemotron always asks for 24,576. The engine fits the context to the free memory and reports what it got. For
+ example, Nemotron split over two K1200 cards gets 8,448.
+ 
+ ## AMD graphics
+ 
+-The Kindi ROCm image holds ROCm 6.3.3, CuPy 14.2.0 and Kindi, so you do not install ROCm on the computer. The
++The Kindi ROCm images hold ROCm, CuPy 14.2.0 and Kindi, so you do not install ROCm on the computer. RDNA3 graphics
++get `kindi-rocm` (ROCm 6.3.3). RDNA 3.5 graphics (gfx1150-gfx1152) get `kindi-rocm7` (ROCm 7, HIP 7.16). The
+ computer needs the `amdgpu` driver of Linux (kernel 6.2 or newer and `linux-firmware`) and Docker. The installer gives
+ the container `/dev/kfd` and `/dev/dri`. On the Radeon 780M it also sets `HSA_OVERRIDE_GFX_VERSION=11.0.2` and
+ checks the kernel option `amdgpu.cwsr_enable=0` (see [AMD.md](AMD.md)). It asks before it adds that option, and it
+ never adds it with `--yes` or `--auto`.
+ 
+@@ -142,17 +154,59 @@ The script pins these files. It does not use a file with a different sha256.
+ | `--config N` | Setup N of the list; `N,M` for several servers; `NxK` for setup N on K cards. |
+ | `--model M` | Lists only the setups with this model: `2b`, `4b`, `9b`, `27b` or `nemotron`. |
+ | `--ctx N` | The context length in tokens. |
+ | `--gpu G` | `N` (one NVIDIA card), `N,M` (two cards), `amd` or `amdN`, `all`, or `cpu`. |
+ | `--port P` | The port of the first server on 127.0.0.1 (default 8093). Later servers take the next free ports. |
++| `--lan` | Also serve your local network, so that other computers can use Kindi. Off by default. The installer makes an API key, keeps it in `~/.kindi/api-key` (only you can read it), and every client must send it as `Authorization: Bearer <key>`. A later `--lan` run keeps the same key. Run the installer again without `--lan` to go back to this computer only. |
++| `--api-key K` | The API key that clients must send. With `--lan`, `--api-key none` turns the key off (not recommended). Without `--lan`, it sets a key for local clients. |
++
++### Use Kindi from other computers (`--lan`)
++
++```sh
++bash install.sh --lan
++```
++
++The installer publishes each server port on all the network addresses of this computer, not only 127.0.0.1, and
++prints the network address (`http://<this computer's address>:8093/v1`). The containers keep their normal Docker
++network, so the GPU stays visible to them (changing the Docker network mode by hand can hide the GPU from the
++container). On the other computer, use that address and the key in `~/.kindi/api-key`:
++
++```sh
++curl http://<address>:8093/v1/chat/completions -H 'Content-Type: application/json' \
++  -H "Authorization: Bearer <key>" -d '{"messages": [{"role": "user", "content": "Hello!"}]}'
++```
++
++- Use `--lan` only on a network that you trust. Anyone with the key can use the servers. Do not forward the ports
++  from the internet.
++- If a firewall is on (for example `ufw`), allow the port for your network:
++  `sudo ufw allow from <your network>/24 to any port 8093`.
++- `/health` stays open without the key. It shows the model and the server state, not the conversations.
+ | `--dir D` | The data folder (default `~/.kindi`). |
+ | `--name N` | The name of the first container (default `kindi`; later ones are `N-2`, `N-3`, ...). |
+ | `--threads N` | The CPU engine: the number of threads. |
+ | `--memory M` | The container memory limit, for example `8g`. |
+-| `--source S` | The Kindi source: a folder, or a `.tar.gz` path or URL (default: the 0.3.0 release). |
+-| `--uninstall` | Removes each server container and image that the installer made. The models stay. |
+-| `--uninstall --purge` | Also removes the data folder. |
++| `--source S` | The Kindi source: a folder, or a `.tar.gz` path or URL (default: the 0.6.0 release). |
++| `--with-bridge` | Also installs Kindi Bridge, the terminal workspace for agents on Kindi (see below). |
++| `--no-bridge` | Does not ask about Kindi Bridge. |
++| `--bridge-source D` | Installs Kindi Bridge from folder D (default: `bridge/` in the Kindi source). |
++| `--uninstall` | Removes each server container and image that the installer made, and Kindi Bridge. The models stay. |
++| `--uninstall --purge` | Also removes the data folder, and asks before it deletes Bridge's state. |
++
++## Kindi Bridge (optional)
++
++Kindi Bridge is a workspace in the terminal for agents on Kindi: conversations, scheduled prompts, completion
++checks, folders of your own documents, and the live state of your Kindi servers. When the installer runs in a
++terminal, it asks if you want it. `--with-bridge` installs it with no question. `--yes` and `--auto` alone do not
++install it.
++
++Bridge runs on the host, not in a container. It needs Python 3.10 or later with `venv`, tmux 3.2 or later, and the
++pi coding agent 1.3.0 (Node.js 22.19 or later). The installer offers to install the missing parts: Python and tmux with
++`apt-get`, and pi with `npm` into `~/.local`. It puts the program in `~/.kindi/bridge`, the command in
++`~/.local/bin/kindi-bridge`, and the state in `~/.local/state/kindi-bridge`. Bridge has its own pi folder there, so
++your own pi setup does not change. The installer connects Bridge's agents to the first Kindi server. It can also run
++Bridge's scheduler as a systemd user service. Run the installer again to upgrade Bridge. The manual has a chapter
++with each menu and option.
+ 
+ ## Upgrade, repair and remove
+ 
+ Run the script again to upgrade, repair or change the setup. It keeps the steps that are already correct: the image
+ (same source), the models (sha256 already checked) and the packs (made from the same files). It always runs

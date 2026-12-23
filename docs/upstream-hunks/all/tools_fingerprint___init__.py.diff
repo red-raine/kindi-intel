@@ -1,0 +1,7 @@
+diff --git a/tools/fingerprint/__init__.py b/tools/fingerprint/__init__.py
+deleted file mode 100644
+index c48e3f8..0000000
+--- a/tools/fingerprint/__init__.py
++++ /dev/null
+@@ -1 +0,0 @@
+-"""20-NN fingerprint routing: index, leave-one-document-out scoring and tuning."""

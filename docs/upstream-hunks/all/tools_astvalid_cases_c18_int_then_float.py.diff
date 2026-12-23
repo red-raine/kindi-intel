@@ -1,0 +1,9 @@
+diff --git a/tools/astvalid/cases/c18_int_then_float.py b/tools/astvalid/cases/c18_int_then_float.py
+deleted file mode 100644
+index e3d44d2..0000000
+--- a/tools/astvalid/cases/c18_int_then_float.py
++++ /dev/null
+@@ -1,3 +0,0 @@
+-"""int first, then float: the later type is not assignable to the declared one."""
+-x = 1
+-x = 1.5

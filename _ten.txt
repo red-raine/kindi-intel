@@ -1,0 +1,46 @@
+=== 10 things I got wrong / was sloppy about in how I framed the zeros ===
+
+1. I asserted arm5 vs arm6 were identical before computing the per-item diff.
+   computed per-item differences (output/detail/tokens/passed/score): 0
+2. I used 'baseline arm' for a same-pack same-flags same-seed same-order repeat.
+   That is a stability/reliability run, not a control-vs-post comparison.
+
+3. I told you the paired delta was a meaningful gate when it is degenerate by construction.
+   delta is exactly 0.0 on every item because outputs are identical; CI [0.0,0.0] is a tautology here.
+
+4. I did not show what a PASS looks like for these items until now.
+   The grader is outcome-based. The correct answer strings and their score_outcome results are in _rightwrong.txt.
+
+5. I defended 'context too short' as a hypothesis instead of checking it.
+   arm005 prompts are short; ctx = max prompt tokens + ntokens + 8 = 57 here.
+   For 'Monday + 2 days' you do not need long context. The outputs are garbage tokens, not truncated good answers.
+
+6. I leaned on 'NOT a model verdict' wording instead of separating two questions:
+   did the model fail, or did the grader mis-grade? I did not keep those clearly apart.
+
+7. I did not distinguish a scoring bug from a bad model output.
+   score_outcome on the stored outputs returns branch-specific fail detail (no_json / got=None want=... / test0 got=None / exec:...).
+   That part is not a scoring bug. The real failure mode is the model output: repeated/garbage tokens.
+
+8. I did not walk the full generation chain with numbers: tokenize -> generate -> decode -> score.
+   The arm JSON stores prompt_tokens and generated_tokens; generated_tokens is 20 for every item, so no EOS-cut truncation here.
+
+9. I did not state, per item, which scoring branch produced the fail.
+   Examples I verified: _extract_json -> no_json; _extract_python_function -> no_function; number -> got=None want=...;
+   exact_text -> first_token_or_number picks up the first garbage token.
+
+10. I called this a quality gate for the model when, for this control pack, it is a harness smoke check.
+   The pack is a ternary re-quantisation of a non-ternary source (requant_mse 1.2e-4, no lossless claim).
+   All-zeros here is consistent with 'this pack cannot answer these prompts at this ntokens/ctx', but that is
+   not the same as proving the scoring code is wrong.
+
+=== what I can and cannot conclude ===
+- arm5 and arm6 are the same run; outputs are bit-identical per item.
+- score_outcome on stored outputs returns fail with branch-specific detail, not a mysterious zero.
+- score_outcome on correct answer strings only passes if the item dict carries outcome.value.
+   The arm JSON stores outcome_type but NOT outcome.value, so a single item cannot be re-graded in isolation from the dataset.
+   That is a real limitation of the artifact: it is enough to compare arms, not enough to re-grade one item offline.
+- I did NOT find a concrete case where the model output SHOULD pass and score_outcome wrongly fails.
+   So I cannot claim the scoring code is wrong from this arm. What I can claim: the outputs are garbage,
+   the grader is internally consistent, and the comparison you ran is degenerate (same run vs same run).
+

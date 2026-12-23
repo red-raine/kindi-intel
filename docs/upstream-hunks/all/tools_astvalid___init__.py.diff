@@ -1,0 +1,12 @@
+diff --git a/tools/astvalid/__init__.py b/tools/astvalid/__init__.py
+deleted file mode 100644
+index 7758bf3..0000000
+--- a/tools/astvalid/__init__.py
++++ /dev/null
+@@ -1,6 +0,0 @@
+-"""A three-valued validity pass over Python assignments.
+-
+-`check` walks the AST, joins assignment aliases with a union-find, folds in pyright's assignment diagnostics, and
+-answers TRUE / FALSE / UNKNOWN per equivalence class of assignments. `score` measures the contradiction half of that
+-against a small hand-labelled sample. Nothing in the inference engine imports this package.
+-"""

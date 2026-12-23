@@ -1,0 +1,20 @@
+diff --git a/kindi/chunk1.py b/kindi/chunk1.py
+index e70d0eb..8ae2334 100644
+--- a/kindi/chunk1.py
++++ b/kindi/chunk1.py
+@@ -6,14 +6,11 @@ T tokens per launch (same arithmetic), the GDN conv and delta steps in token ord
+ one-pass attention over the fp16 cache. Engine.feed_batch(toks, pos) feeds whole chunks and the rest one by one.
+ KINDI_CHUNK=0: off (the engine as before)."""
+ import os
+ 
+ import numpy as np
+-try:
+-    import cupy as cp
+-except ImportError:               # a CPU-only host: the chunk GEMM is a CUDA path
+-    cp = None
++import cupy as cp
+ 
+ from . import chunk as _c
+ 
+ i32 = np.int32
+ WRAP1 = ("k_rmsfold", "k_smfold", "k_fwht_hi", "k_rmsw", "k_rmsw_s", "k_rope", "k_l2w", "k_gdn_gates", "k_fold_fwht")

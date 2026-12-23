@@ -1,4 +1,5 @@
-"""Tensor-core decode and speculative decoding for the one-card plan engine (sm_80+, KINDI_TC=1).
+"""Tensor-core decode and speculative decoding for the one-card plan engine (sm_80+, KINDI_TC=1; on Pascal sm_61
+the same plans run the dp4a kernels of tcp.cu, bit-identical products).
 
 One plan per token count T = 1 .. 8: T tokens at positions pos .. pos + T - 1 in one pass, every matrix product an
 int8 tensor-core product of all T tokens (tc.cu: each token's result is bit-identical to a pass of that token
@@ -30,15 +31,14 @@ import re
 import time
 
 import numpy as np
-try:
-    import cupy as cp
-except ImportError:               # a CPU-only host: the tensor-core and speculative paths are CUDA
-    cp = None
+import cupy as cp
 
 from . import tp as _tp
 from . import chunk as _chunk
 from . import tc as _tc
 from . import sampling
+from . import mtp as _mtp
+from . import dspine as _dsp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 i32, f32t = np.int32, np.float32
@@ -46,9 +46,34 @@ TMAX = max(2, min(8, int(os.environ.get("KINDI_TC_TMAX", "8"))))   # the largest
 WRAP = _chunk.WRAP + ("k_argmax", "k_softmax_rows", "k_attn_vq8w", "k_attn_combn", "k_deq_emb4")
 FUSED = ("k_rmsfold_qT", "k_smfold_qT", "k_fold_fwht_qT", "k_softmax_m", "k_attn_vq8w_m", "k_attn_combn_m", "k_attn_sq8m",
          "k_deq_emb4_p", "k_copyf", "k_fd_q8_4", "k_fd_q8_6", "k_fd_q8_8", "k_fd_comb",
-         "k_rmsfold2_1024", "k_rmsfold2_512", "k_att_tc_T")
-FD_CH = 512                              # positions per block of the split flash-decode attention (tcf.cu)
+         "k_rmsfold2_1024", "k_rmsfold2_512", "k_smfold2_1024", "k_smfold2_512", "k_att_tc_T",
+         "k_rmsfold_qa", "k_smfold_qa", "k_fold_qa", "k_mix8_q")
+FD_CH = 512                              # positions per block of the split flash-decode attention (tcf.cu; SpecKernels)
 QB = 4                                   # queries per verify attention launch (k_attn_sq8m)
+# KINDI_SPEC=auto thresholds (positions), measured on an RTX 3080 at 190 W and an RTX 3060 (docs/MTP.md,
+# docs/dev/bench-0.4.0/mtp.md): the 2B's own head k=2 up to 8K, off above; the 27B with the 2B drafter k=2 below
+# 1K and k=3 from 1K. B2 (the 2B's head extends the 2B draft) was slower than B0 on both cards: off by default
+AUTO_MTP_K2_MAX = int(os.environ.get("KINDI_SPEC_MTP_K2_MAX", "8192"))
+AUTO_B0_K2_MAX = int(os.environ.get("KINDI_SPEC_B0_K2_MAX", "1024"))
+AUTO_B2_MAX = int(os.environ.get("KINDI_SPEC_B2_MAX", "0"))
+# the speculation guard works from this position on: below it, speculation was faster on every measured card, and
+# the guard's pauses cost 9-12% (RTX 3060, 512 and 24K)
+GUARD_FROM = int(os.environ.get("KINDI_SPEC_GUARD_FROM", "32768"))
+SMALL_SM = 48                            # cards with at most this many SMs take the small-card product configs
+# KINDI_TC_HP=1: the decode and verify products take two int8 rows per token (tc.cu tc_hp: about 14 bits of activation
+# precision instead of 8, for the same weight traffic). The verify passes then take at most 4 tokens (8 mma columns).
+HP = os.environ.get("KINDI_TC_HP", "0") == "1" and not cp.cuda.runtime.is_hip
+if HP:
+    TMAX = min(TMAX, 4)
+
+
+def small_ampere(card=None):
+    """the small cards that the write-040 product configs and fast folds were measured on (RTX 3060, 5060 Ti): CUDA,
+    sm_80 or later, at most SMALL_SM SMs. Pascal and Turing keep the v0.4.0 configs and folds."""
+    if cp.cuda.runtime.is_hip:
+        return False
+    p = cp.cuda.runtime.getDeviceProperties(cp.cuda.Device().id if card is None else card)
+    return p["major"] >= 8 and p["multiProcessorCount"] <= SMALL_SM
 
 
 def wanted():
@@ -99,9 +124,33 @@ _TCF_HIP = (
 )
 
 
+def fd_ch():
+    """positions per flash-decode block (KINDI_FD_CH, a multiple of 32): 512, or 128 on cards with 80 SMs or more. The
+    blocks of one decode token are (K/V heads) x (chunks): at short contexts a 512-position chunk leaves most SMs of a
+    big card idle (CMP 170HX, 108 SMs, 27B at 512 tokens: 4 blocks, 73 us per attention layer; 64 positions were 2%
+    faster at 512 tokens and 2% slower at 8K than 128)"""
+    v = os.environ.get("KINDI_FD_CH", "")
+    if v:
+        n = int(v)
+        if n % 32 or not 32 <= n <= 512:
+            raise SystemExit("kindi: KINDI_FD_CH must be a multiple of 32 from 32 to 512")
+        return n
+    if cp.cuda.runtime.is_hip:
+        return 512
+    big = cp.cuda.runtime.getDeviceProperties(cp.cuda.Device().id)["multiProcessorCount"] >= 80
+    return 128 if big and _tc.tested() else 512
+
+
 class SpecKernels(object):
     def __init__(self):
         base = open(os.path.join(HERE, "kindi.cu"), encoding="utf-8").read()
+        # NVRTC's own expf on sm_80+ CUDA cards (KINDI_KEXPF=1: kindi.cu's kexpf). With kexpf the 9B tc path
+        # differed from llama.cpp at a 0.31-logit point (CMP 170HX, prompt 1 token 36) and passes without it; the
+        # write-040 branch found the same on an RTX 3060 / 5060 Ti for its kexpf
+        kx = os.environ.get("KINDI_KEXPF", "")
+        if kx == "0" or (kx != "1" and _tc.tested()):
+            base = "#define KINDI_NO_KEXPF 1" + chr(10) + base
+            os.environ.setdefault("KINDI_KEXPF", "0")          # (for the prompt cache's engine fingerprint)
         # (the device copies are made from the kernel text; _wrappers reads the parameters from the first "(", so the
         # copies are taken from a text without the launch bounds)
         wr, _ = _chunk._wrappers(re.sub(r"__launch_bounds__\(\d+\) (k_\w+)\(", r"\1(", base), WRAP)
@@ -109,7 +158,33 @@ class SpecKernels(object):
         hip = cp.cuda.runtime.is_hip
         tcs = open(os.path.join(HERE, "tc_hip.cu" if hip else "tc.cu"), encoding="utf-8").read()
         tcf = open(os.path.join(HERE, "tcf.cu"), encoding="utf-8").read()
-        if hip:
+        # drafting on the tensor-core path (KINDI_SPEC set, KINDI_TC=1) with KINDI_FD unset: use the split flash-decode
+        # attention. With KINDI_FD=0 the one-token step and the verify pass take different attention kernels, so a draft
+        # can differ from plain decoding at near-ties (dsp06, 11-10; 0.5.0 too). The installer's profiles already set it.
+        if (os.environ.get("KINDI_SPEC", "0") not in ("", "0") and os.environ.get("KINDI_TC") == "1"
+                and "KINDI_FD" not in os.environ):
+            os.environ["KINDI_FD"] = "1"
+        global FD_CH
+        FD_CH = fd_ch()
+        os.environ.setdefault("KINDI_FD_CH", str(FD_CH))     # (for the prompt cache's engine fingerprint)
+        tcf = "#define FD_CH %d\n" % FD_CH + tcf
+        # the fast folds (tcf.cu ff_*, bit-identical) store the CUDA int8 row order only; KINDI_FF=0: the old folds
+        # (on by default where measured: tc.tested(), or the small cards the write-040 work measured, at most SMALL_SM SMs)
+        known = _tc.tested() or small_ampere()
+        ff, inc = os.environ.get("KINDI_FF", ""), os.environ.get("KINDI_TC_INC", "")
+        self.ff = not (hip or ff == "0" or (ff != "1" and not known))
+        tcf = "#define FF %d" % int(self.ff) + chr(10) + tcf
+        tcs = "#define TC_INC %d" % (inc == "1" or (inc != "0" and known)) + chr(10) + tcs   # tc.cu tc_dig (bit-identical)
+        pas = not hip and _tc.pascal()
+        names = _tc.NAMES_PASCAL if pas else _tc.NAMES + (() if hip else _tc.NAMES_B2)
+        if pas:
+            # Pascal (sm_61): tcp.cu, the same products with dp4a on the pl layout; tca.cu (k_att_tc_T) is mma.sync
+            # only. Compiled for the card itself (no PTX patch).
+            tcs = open(os.path.join(HERE, "tcp.cu"), encoding="utf-8").read()
+            if _tc.lane():
+                tcs += "\n" + open(os.path.join(HERE, "tcl.cu"), encoding="utf-8").read()
+            mod = cp.RawModule(code=base + "\n" + wr + "\n" + own + "\n" + tcs + "\n" + tcf)
+        elif hip:
             # RDNA3: dp4a is v_dot4_i32_iu8; tca.cu (k_att_tc_T) is mma.sync only
             tcf = tcf.replace('asm("dp4a.s32.s32 %0, %1, %2, %3;" : "=r"(d) : "r"(a), "r"(b), "r"(c));',
                               "d = __builtin_amdgcn_sudot4(true, a, true, b, c, false);")
@@ -124,15 +199,20 @@ class SpecKernels(object):
             mod = _tc._patched_module(base + "\n" + wr + "\n" + own + "\n" + tcs + "\n" + tcf,
                                       "sm_%d%d" % (p["major"], p["minor"]))
         self.mod = mod
-        for k in ([w + "_T" for w in WRAP] + ["k_sgdn_pre_T", "k_sgdn_deltan_T", "k_sgdn_deltan_C", "k_sconv_C"] +
-                  list(_tc.NAMES) + [f for f in FUSED if not (hip and f == "k_att_tc_T")]):
+        for k in ([w + "_T" for w in WRAP] + ["k_sgdn_pre_T", "k_sgdn_deltan_T", "k_sgdn_deltan_C", "k_sconv_C", "k_xsum_T"] +
+                  list(names) + (["k_g5t4"] + ["k_g5t2_%d" % n for n in (2, 3, 4)] + ["k_g5t1_%d" % n for n in (5, 6, 7, 8)]
+                   if pas and _tc.lane() else []) +
+                  [f for f in FUSED if not ((hip or pas) and f == "k_att_tc_T")]):
             f = mod.get_function(k)
             w = _Fn(f)
-            if hip:                                  # a RawKernel: the plans want its driver function (.ptr)
+            if hip or pas:                                # a RawKernel: the plans want its driver function (.ptr)
                 w.kernel = f.kernel
             setattr(self, k, w)
         self.mv = {2: self.k_tc_mv2, 4: self.k_tc_mv4, 8: self.k_tc_mv8}
         self.mv3 = {2: self.k_tc_mv3_2, 4: self.k_tc_mv3_4, 8: self.k_tc_mv3_8}
+        if not (hip or pas):
+            self.mvb = {2: self.k_tc_mv2b, 4: self.k_tc_mv4b, 8: self.k_tc_mv8b}
+            self.mv3b = {2: self.k_tc_mv3b_2, 4: self.k_tc_mv3b_4, 8: self.k_tc_mv3b_8}
 
 
 # ====================================================================================== CUDA graphs
@@ -238,7 +318,7 @@ class Replay(object):
                 raise RuntimeError("kindi: a plan launch failed")
 
 
-if cp is not None and cp.cuda.runtime.is_hip and os.environ.get("KINDI_TC_GRAPHS", "0") != "1":
+if cp.cuda.runtime.is_hip and os.environ.get("KINDI_TC_GRAPHS", "0") != "1":
     Graph = Replay
 
 
@@ -246,19 +326,37 @@ if cp is not None and cp.cuda.runtime.is_hip and os.environ.get("KINDI_TC_GRAPHS
 def repack(s, log):
     """the card's 5-trit lane weights -> the tc layout, tensor by tensor through a scratch buffer"""
     t0 = time.time()
+    if _tc.lane(s.card):                     # sm_60: the lane-table products read the lane layout as it is
+        s.tc_layout = s.tc_lane = True
+        log("card %d: lane-table products (sm_60), weights in the 5-trit lane layout" % s.card)
+        return
     SK = s.sk
-    big = max(int(R) * (int(C) // 128) * 7 for _, (_, _, R, C) in s.w.items())
+    # widths that are not a multiple of 1024 (the 4B) take the padded units, measured with the fast folds only
+    pad_ok = getattr(SK, "ff", True)
+    bad = [(n, int(R), int(C)) for n, (_, _, R, C) in s.w.items()
+           if int(R) % 16 or int(C) % 128 or (int(C) % 1024 and not pad_ok)]
+    if bad:
+        log("card %d: %s (%d x %d) does not fit the tc layout; KINDI_TC is ignored for this model" % ((s.card,) + bad[0]))
+        return
+    big = max(int(R) * ((int(C) + 1023) // 1024) * 56 for _, (_, _, R, C) in s.w.items())
     tmp = cp.empty(big, dtype=cp.uint32)
     dual = cp.cuda.runtime.is_hip and os.environ.get("KINDI_TC_DUAL", "1") == "1"
     if dual:
         # a second copy for the tc layout; the lane layout stays as s.wl for the chunk path
         s.bct = cp.empty_like(s.bc)
         s.wl, wt = s.w, {}
+    # the b2 copy of every tensor for the decode products (tc.cu k_tc_pack2), made from the lane layout first
+    s.w2 = {} if (not dual and _tc.b2(s.card)) else None
     for name, (tag, W5, R, C) in s.w.items():
         R, C = int(R), int(C)
-        if R % 16 or C % 1024:
+        if R % 16 or C % 128 or (cp.cuda.runtime.is_hip and C % 1024):      # (tc_hip.cu: whole units only)
             raise SystemExit("kindi tc: %s (%d x %d) does not fit the tc layout" % (name, R, C))
-        n = R * (C // 128) * 7
+        n = R * ((C + 1023) // 1024) * 56                   # words: the last unit padded to 8 groups (tc.cu)
+        if s.w2 is not None:
+            n2 = R * ((C + 1023) // 1024) * 72
+            W2 = cp.empty(n2, dtype=cp.uint32)
+            SK.k_tc_pack2(((n2 + 255) // 256,), (256,), (W5, W2, i32(R), i32(C // 128)))
+            s.w2[name] = W2
         if dual:
             o = (W5.data.ptr - s.bc.data.ptr) // 4
             Wt = s.bct[o:]
@@ -266,14 +364,44 @@ def repack(s, log):
             wt[name] = (tag, Wt, i32(R), i32(C))
             continue
         SK.k_tc_pack(((n * 4 + 255) // 256,), (256,), (W5, tmp, i32(R), i32(C // 128)))
-        W5[:n] = tmp[:n]
+        if n == R * (C // 128) * 7:
+            W5[:n] = tmp[:n]
+        else:                                               # padded (the 4B: width 2560): an array of its own
+            Wp = cp.empty(n, dtype=cp.uint32)
+            Wp[:] = tmp[:n]
+            s.w[name] = (tag, Wp, s.w[name][2], s.w[name][3])
     if dual:
         s.w = wt
     cp.cuda.Device(s.card).synchronize()
     del tmp
     cp.get_default_memory_pool().free_all_blocks()
     s.tc_layout = True
-    log("card %d: weights repacked for the tensor cores (%.1fs)" % (s.card, time.time() - t0))
+    log("card %d: weights repacked for the %s%s (%.1fs)" % (s.card, "dp4a kernels" if _tc.pascal(s.card) else "tensor cores",
+                                                           " (decode products on the b2 layout)" if s.w2 is not None else "",
+                                                           time.time() - t0))
+
+
+def lane_sp(s, R, C):
+    """the lane path's column splits of an R x C product: enough blocks for two per SM (one config for every token
+    count, so a token's result never depends on how many share the pass)"""
+    bx = -(-(R // 16) // 32)                 # the decode kernel's blocks (k_g5n4: 8 warps of 4 tiles)
+    return max(1, min(8, C // 128, -(-2 * s.nsm // bx)))
+
+
+def tc_nw(s):
+    """warps per block of every decode product (KINDI_TC_NW = 2 / 4 / 8), or 0 for the fixed rule of the 3080. Cards
+    with 80 SMs or more take 4: on the CMP 170HX (108 SMs) the rule's 8-warp blocks left a second, mostly empty wave
+    (the timed best was 4 warps for every shape). The warp count does not change a product's bits."""
+    v = os.environ.get("KINDI_TC_NW", "")
+    if v:
+        return int(v)
+    return 4 if cp.cuda.runtime.getDeviceProperties(s.card)["multiProcessorCount"] >= 80 and _tc.tested(s.card) else 0
+
+
+def nug(C):
+    """the tc kernels' unit argument: NU, or NU | NG << 16 when the width is not a multiple of 1024 (tc.cu tc_nu)"""
+    NU, NG = (C + 1023) // 1024, C // 128
+    return NU if NG == 8 * NU else NU | NG << 16
 
 
 def tune(s, R, C, rowpar=None):
@@ -286,15 +414,22 @@ def tune(s, R, C, rowpar=None):
     if (R, C) in cache:
         return cache[(R, C)]
     if os.environ.get("KINDI_TC_TUNE", "0") != "1":
-        # a fixed rule (the timed bests on the 3080), so a restart never changes a split and its rounding
-        NU = C // 1024
-        cfg = (2, 1) if not rowpar else (8 if NU > 8 else 4, min(NU, 6))
+        # a fixed rule, so a restart never changes a split and its rounding: the timed bests on the 3080; on cards
+        # with at most SMALL_SM multiprocessors (RTX 3060: 28, 5060 Ti: 36) the timed bests on the 3060
+        NU = (C + 1023) // 1024
+        if small_ampere(s.card):
+            cfg = (2, 1) if not rowpar else (4, 2 if R <= 2048 else 1)
+        else:
+            cfg = (2, 1) if not rowpar else (8 if NU > 8 else 4, min(NU, 6))
+            nw = tc_nw(s)
+            if nw:                               # warps per block only: the same tiles and splits, the same bits
+                cfg = (nw, cfg[1])
         cache[(R, C)] = cfg
         return cfg
     SK = s.sk
     name = next(n for n, (_, _, r, c) in s.w.items() if int(r) == R and int(c) == C)
     Wt = s.w[name][1]
-    NG, NU = C // 128, C // 1024
+    NG, NU = C // 128, (C + 1023) // 1024
     XQ = cp.zeros(TMAX * NG * 32, dtype=cp.uint32)
     XS = cp.zeros(TMAX * NG, dtype=cp.float32)
     XA = cp.zeros(TMAX * NG, dtype=cp.int32)
@@ -311,7 +446,7 @@ def tune(s, R, C, rowpar=None):
             for T in (1, TMAX):
                 P = _tp.Plan()
                 for _ in range(10):
-                    P.add(SK.mv[nw], (gx, sp), (32 * nw,), (Wt, Y, i32(R), i32(NU), XQ, XS, XA, i32(T)))
+                    P.add(SK.mv[nw], (gx, sp), (32 * nw,), (Wt, Y, i32(R), i32(nug(C)), XQ, XS, XA, i32(T)))
                     if sp > 1 and not rowpar:
                         P.add(SK.k_tc_sum, ((R * T + 255) // 256,), (256,), (Y, O, i32(R), i32(T), i32(sp)))
                 g = Graph(P)
@@ -337,11 +472,14 @@ def tune3(s, Rs, C):
     if key in cache:
         return cache[key]
     if os.environ.get("KINDI_TC_TUNE", "0") != "1":
-        cache[key] = 8 if sum(Rs) >= 8192 else 2
+        if small_ampere(s.card):         # the 3060's timed bests: 4 warps for q/k/v and the 2B / 9B FFN
+            cache[key] = 4 if len(Rs) == 3 or (Rs[0] == Rs[-1] and C <= 4096) else 2
+        else:
+            cache[key] = tc_nw(s) or (8 if sum(Rs) >= 8192 else 2)
         return cache[key]
     SK = s.sk
     ws = [s.w[next(n for n, (_, _, r, c) in s.w.items() if int(r) == R and int(c) == C)][1] for R in Rs]
-    NG, NU = C // 128, C // 1024
+    NG, NU = C // 128, (C + 1023) // 1024
     XQ = cp.zeros(TMAX * NG * 32, dtype=cp.uint32)
     XS = cp.zeros(TMAX * NG, dtype=cp.float32)
     XA = cp.zeros(TMAX * NG, dtype=cp.int32)
@@ -353,7 +491,7 @@ def tune3(s, Rs, C):
         for T in (1, TMAX):
             P = _tp.Plan()
             for _ in range(10):
-                P.add(SK.mv3[nw], (sum(R // 16 for R in Rs) // nw + 1,), (32 * nw,), mv3_args(ws, ys, Rs, NU, XQ, XS, XA, T))
+                P.add(SK.mv3[nw], (sum(R // 16 for R in Rs) // nw + 1,), (32 * nw,), mv3_args(ws, ys, Rs, nug(C), XQ, XS, XA, T))
             g = Graph(P)
             g.launch()
             ev0.record()
@@ -382,8 +520,20 @@ def mv3_args(ws, ys, Rs, NU, XQ, XS, XA, T):
 
 # ====================================================================================== buffers and plans
 def reserve(eng):
-    """buffers for T <= 8 token passes, allocated before the context fit"""
-    s = eng.cards[0]
+    """buffers for T <= 8 token passes, allocated before the context fit (on each card)"""
+    if eng.W == 2:
+        # the exchange of a T pass (k_xsum_T): per token slot [2 parities][2 cards][D] floats and a flag pair, in mapped
+        # host memory (its own slots: the decode plans' k_xrms keep theirs)
+        flags = cp.cuda.runtime.hostAllocMapped | cp.cuda.runtime.hostAllocPortable
+        D = eng.cards[0].D
+        eng.tcx_mem = cp.cuda.PinnedMemory(TMAX * 4 * D * 4, flags=flags)
+        eng.tcx_flags = cp.cuda.PinnedMemory(TMAX * 2 * 4, flags=flags)
+        np.ctypeslib.as_array((ctypes.c_int32 * (TMAX * 2)).from_address(eng.tcx_flags.ptr))[:] = 0
+    for s in eng.cards:
+        _reserve_card(eng, s)
+
+
+def _reserve_card(eng, s):
     with cp.cuda.Device(s.card):
         z = lambda n, t=cp.float32: cp.zeros(int(n), dtype=t)  # noqa: E731
         D, NFF, HK, HD = s.D, s.NFF, s.HK, s.HD
@@ -399,10 +549,16 @@ def reserve(eng):
         b["FO"], b["QR"] = z(T * NH * HD), z(T * NH * HD)
         b["QQ"], b["QD"] = cp.zeros(T * NH * HD, dtype=cp.int8), z(T * NH * HD // 32)
         NGm = work // 128
-        b["XQ"], b["XS"], b["XA"] = cp.zeros(T * NGm * 32, dtype=cp.uint32), z(T * NGm), cp.zeros(T * NGm, dtype=cp.int32)
+        TQ = T * (2 if HP else 1)                    # int8 rows: two per token with KINDI_TC_HP
+        b["XQ"], b["XS"], b["XA"] = cp.zeros(TQ * NGm * 32, dtype=cp.uint32), z(TQ * NGm), cp.zeros(TQ * NGm, dtype=cp.int32)
         b["YH"], b["AOUT"] = z(T * s.R_head), cp.zeros(T, dtype=cp.int32)
         b["ctl"] = cp.zeros(16, dtype=cp.int32)
-        if os.environ.get("KINDI_CKPT_VRAM", "0") == "1" and not _building_drafter[0]:   # the cache's VRAM slot
+        if getattr(eng, "_dsp_want", False) and eng.W == 1:   # the DSpine drafter's target features (dspine.py)
+            b["FEAT"] = z(T * _dsp.NSLOT * D)
+        if eng.W == 2:
+            b["YX"] = z(T * D)                    # the row-parallel sums after the exchange
+            s.tcctr = cp.zeros(TMAX, dtype=cp.int32)
+        if os.environ.get("KINDI_CKPT_VRAM", "0") == "1" and not _building_drafter[0] and eng.W == 1:   # the cache's VRAM slot
             from .cache import _Slot
             eng.ckpt_slot = _Slot(list(s.M) + list(s.conv), len(s.M))
         # verify attention: scores and value parts of QB queries (k_attn_sq8m and the _m kernels)
@@ -422,14 +578,15 @@ def reserve(eng):
         # split products: the parts buffer for the largest sp x T x R of the tuned configs
         mx = 0
         for name, (_, _, R, C) in s.w.items():
-            nw, sp = tune(s, int(R), int(C))
+            nw, sp = (8, lane_sp(s, int(R), int(C))) if getattr(s, "tc_lane", False) else tune(s, int(R), int(C))
             if sp > 1:
                 mx = max(mx, sp * T * int(R))
         b["PART"] = z(max(mx, 1))
         p0 = "blk.0."
         ia = s.dims["full_attention_interval"] - 1
-        for names in ([p0 + "attn_qkv.weight", p0 + "attn_gate.weight"], [p0 + "ffn_gate.weight", p0 + "ffn_up.weight"],
-                      ["blk.%d.attn_q.weight" % ia, "blk.%d.attn_k.weight" % ia, "blk.%d.attn_v.weight" % ia]):
+        for names in () if getattr(s, "tc_lane", False) else (
+                [p0 + "attn_qkv.weight", p0 + "attn_gate.weight"], [p0 + "ffn_gate.weight", p0 + "ffn_up.weight"],
+                ["blk.%d.attn_q.weight" % ia, "blk.%d.attn_k.weight" % ia, "blk.%d.attn_v.weight" % ia]):
             tune3(s, [int(s.w[n][2]) for n in names], int(s.w[names[0]][3]))
 
 
@@ -445,6 +602,15 @@ def build_plan(s, T, head, wb, aout=None, tokp=None):
     P = _tp.Plan()
     st = {"h": b["HA"], "h2": b["HB"], "pending": 0}
     TT = i32(T)
+    hp = i32(1 if HP else 0)
+    TQ = i32(2 * T if HP else T)                   # the products' token count: int8 rows
+    HPB = (1 << 30) if HP else 0                   # tc.cu tc_hp
+    # the 9B's 4096-point folds in two launches (tcf.cu k_*_qa + k_mix8_q, bit-identical); KINDI_FOLD_SPLIT=0: one block
+    fsplit = (HB == 4096 and not cp.cuda.runtime.is_hip and os.environ.get("KINDI_FF", "1") != "0"
+              and os.environ.get("KINDI_FOLD_SPLIT", "1") == "1")
+
+    def mix8(C):
+        P.add(SK.k_mix8_q, (C // 4096 * 4, T), (128,), (XP, TT, i32(work), i32(C), XQ, XS, XA, hp))
 
     def tadd(kern, gx, block, args, strides):
         P.add(kern, (gx, T), block, tuple(args) + (TT,) + tuple(i32(x) for x in strides))
@@ -454,15 +620,36 @@ def build_plan(s, T, head, wb, aout=None, tokp=None):
         (returns the part count)"""
         _, Wt, R, C = s.w[name]
         R, C = int(R), int(C)
-        NG, NU = C // 128, C // 1024
+        NG, NU = C // 128, (C + 1023) // 1024
+        if getattr(s, "tc_lane", False):
+            # sm_60: the lane-table product of the fp32 rows X (k_g5t4 for one token: four tiles per warp)
+            sp = lane_sp(s, R, C)
+            # (one token: kindi.cu's k_g5n4 itself, the faster of the two on the P100; tcl.cu's kernels give the same bits)
+            out = Yo if sp == 1 else PART
+            if T == 1:
+                P.add(K.k_g5n4, (-(-(R // 16) // 32), sp), (256,), (Wt, out, i32(R), i32(NG), X))
+            else:
+                U = 2 if T <= 4 else 1
+                P.add(getattr(SK, "k_g5t%d_%d" % (U, T)), (-(-(R // 16) // (9 * U)), sp), (288,),
+                      (Wt, out, i32(R), i32(NG), X, i32(ldx), TT))
+            if sp == 1:
+                return 1
+            if resid:
+                return sp
+            P.add(SK.k_tc_sum, ((R * T + 255) // 256,), (256,), (PART, Yo, i32(R), TT, i32(sp)))
+            return 1
         nw, sp = tune(s, R, C)
         if quant:
-            P.add(SK.k_tc_q8, (NG, T), (128,), (X, i32(ldx), XQ, XS, XA, i32(NG), TT))
+            P.add(SK.k_tc_q8, (NG, T), (128,), (X, i32(ldx), XQ, XS, XA, i32(NG), TT) +
+                  (() if cp.cuda.runtime.is_hip or _tc.pascal(s.card) else (hp,)))   # (tcp.cu / tc_hip.cu: no hp)
         gx = (R // 16 + nw - 1) // nw
+        mv = SK.mv
+        if getattr(s, "w2", None):                 # the b2 layout: the same products, bit for bit
+            Wt, mv = s.w2[name], SK.mvb
         if sp == 1:
-            P.add(SK.mv[nw], (gx, 1), (32 * nw,), (Wt, Yo, i32(R), i32(NU), XQ, XS, XA, TT))
+            P.add(mv[nw], (gx, 1), (32 * nw,), (Wt, Yo, i32(R), i32(nug(C) | HPB), XQ, XS, XA, TQ))
             return 1
-        P.add(SK.mv[nw], (gx, sp), (32 * nw,), (Wt, PART, i32(R), i32(NU), XQ, XS, XA, TT))
+        P.add(mv[nw], (gx, sp), (32 * nw,), (Wt, PART, i32(R), i32(nug(C) | HPB), XQ, XS, XA, TQ))
         if resid:
             return sp
         P.add(SK.k_tc_sum, ((R * T + 255) // 256,), (256,), (PART, Yo, i32(R), TT, i32(sp)))
@@ -470,24 +657,60 @@ def build_plan(s, T, head, wb, aout=None, tokp=None):
 
     def gemm3(names, outs):
         """products of the same input in one launch (no splits)"""
+        if getattr(s, "tc_lane", False):
+            for n, o in zip(names, outs):
+                gemm(n, XP, work, o, False)
+            return
         ws = [s.w[n][1] for n in names]
         Rs = [int(s.w[n][2]) for n in names]
         C = int(s.w[names[0]][3])
         nw = tune3(s, Rs, C)
-        P.add(SK.mv3[nw], (sum(R // 16 for R in Rs) // nw + 1,), (32 * nw,), mv3_args(ws, outs, Rs, C // 1024, XQ, XS, XA, T))
+        mv3 = SK.mv3
+        if getattr(s, "w2", None):
+            ws, mv3 = [s.w2[n] for n in names], SK.mv3b
+        P.add(mv3[nw], (sum(R // 16 for R in Rs) // nw + 1,), (32 * nw,), mv3_args(ws, outs, Rs, nug(C) | HPB, XQ, XS, XA,
+                                                                                  2 * T if HP else T))
 
     def mixin(wname):
         """the residual add, RMS norm and Hadamard fold of every token, and their int8 rows for the next products"""
         add = st["pending"]
         r = PART if add > 1 else Y
-        rf2 = os.environ.get("KINDI_D1", "0") == "1" and HB in (512, 1024)
+        if add and tp.W == 2:
+            # two cards: this card's row-parallel partial (its add column parts) + the other card's, for every token
+            P.add(SK.k_xsum_T, (T,), (1024,), (r, i32(add), i32(D), np.uint64(tp.tcx_mem.ptr), np.uint64(tp.tcx_flags.ptr),
+                                              i32(s.card), s.fail, s.tcctr, b["YX"]))
+            add, r = 1, b["YX"]
+        if _tc.pascal(s.card) or (not cp.cuda.runtime.is_hip and
+                                  cp.cuda.runtime.getDeviceProperties(s.card)["multiProcessorCount"] >= 80 and
+                                  _tc.tested(s.card)):
+            # the one-pass fold (tcf.cu k_rmsfold2) is the default on Pascal (P40, 27B: 2.2 vs 3.7 ms per token) and on
+            # cards with 80 SMs or more (CMP 170HX, 27B: 1.3 vs 2.4 ms); set in the environment so that the prompt
+            # cache's engine fingerprint sees it
+            os.environ.setdefault("KINDI_D1", "1")
+        rf2 = os.environ.get("KINDI_D1", "0") == "1" and HB in (512, 1024) and not HP
+        if fsplit:
+            P.add(SK.k_rmsfold_qa, (D // 512, T), (512,), (st["h"], r, st["h2"], s.f(wname), s.sD, XN, XP, i32(add), TT,
+                                                           i32(D), i32(max(add, 1) * D), i32(D), i32(D), i32(work)))
+            mix8(D)
+            if add:
+                st["h"], st["h2"] = st["h2"], st["h"]
+            st["pending"] = 0
+            return
         P.add({512: SK.k_rmsfold2_512, 1024: SK.k_rmsfold2_1024}[HB] if rf2 else SK.k_rmsfold_qT, (D // HB, T),
               (HB if rf2 else 512,), (st["h"], r, st["h2"], s.f(wname), s.sD, XN, XP, i32(D), i32(add),
                                                        i32(HB), TT, i32(D), i32(max(add, 1) * D), i32(D), i32(D), i32(work),
-                                                       XQ, XS, XA))
-        if add:
+                                                       XQ, XS, XA) + (() if rf2 else (hp,)))
+        if st["pending"]:
             st["h"], st["h2"] = st["h2"], st["h"]
         st["pending"] = 0
+
+    def smfold(hb):
+        """k_smfold_qT, or its thread-per-element form (bit-identical; KINDI_SM2=0 / 1, default on sm_80+ CUDA cards)"""
+        v = os.environ.get("KINDI_SM2", "")
+        on = (v == "1") if v in ("0", "1") else _tc.tested(s.card)
+        if on and hb in (512, 1024):
+            return {512: SK.k_smfold2_512, 1024: SK.k_smfold2_1024}[hb], hb
+        return SK.k_smfold_qT, 512
 
     def gdn(il):
         p = "blk.%d." % il
@@ -502,8 +725,14 @@ def build_plan(s, T, head, wb, aout=None, tokp=None):
         P.add(SK.k_sgdn_deltan_T, (NV,), (HK,), (s.M[il], L["QK"], L["QK"][NK * HK:], i32(2 * NK * HK), L["CS"][2 * NK * HK:],
                                                  i32(CC), L["GG"], L["GB"], i32(NV), s.f(p + "ssm_norm.weight"), OUT,
                                                  i32(NV * HK), f32t(1.0 / np.sqrt(HK)), i32(NK), TT, i32(wb)))
-        P.add(SK.k_smfold_qT, (NV * HK // HB, T), (512,), (b["ZV"], OUT, s.sV, XP, i32(HK), i32(NK), i32(NV // NK), i32(HB),
-                                                           TT, i32(NV * HK), i32(NV * HK), i32(work), i32(NV * HK), XQ, XS, XA))
+        if fsplit:
+            P.add(SK.k_smfold_qa, (NV * HK // 512, T), (512,), (b["ZV"], OUT, s.sV, XP, i32(HK), i32(NK), i32(NV // NK), TT,
+                                                                i32(NV * HK), i32(NV * HK), i32(work), i32(NV * HK)))
+            mix8(NV * HK)
+        else:
+            smf, smb = smfold(HB) if not HP else (SK.k_smfold_qT, 512)
+            P.add(smf, (NV * HK // HB, T), (smb,), (b["ZV"], OUT, s.sV, XP, i32(HK), i32(NK), i32(NV // NK), i32(HB),
+                                                    TT, i32(NV * HK), i32(NV * HK), i32(work), i32(NV * HK), XQ, XS, XA) + ((hp,) if smf is SK.k_smfold_qT else ()))
         st["pending"] = gemm(p + "ssm_out.weight", XP, work, Y, False, resid=True)
 
     def attn(il, kvi):
@@ -559,15 +788,25 @@ def build_plan(s, T, head, wb, aout=None, tokp=None):
                                                               i32(NH), i32(NHKV), i32(s.G)))
             P.add(SK.k_attn_combn_m, (NH, qn), (256,), (b["AP"], ps, QN[k0 * 2 * QL:], i32(2 * QL), OUT[k0 * QL:], i32(QL),
                                                         n0(), i32(qn), i32(NH)))
-        P.add(SK.k_fold_fwht_qT, (QL // HB, T), (512,), (OUT, s.sA, XP, i32(HB), TT, i32(QL), i32(work), i32(QL), XQ, XS, XA))
+        if fsplit:
+            P.add(SK.k_fold_qa, (QL // 512, T), (512,), (OUT, s.sA, XP, TT, i32(QL), i32(work), i32(QL)))
+            mix8(QL)
+        else:
+            P.add(SK.k_fold_fwht_qT, (QL // HB, T), (512,), (OUT, s.sA, XP, i32(HB), TT, i32(QL), i32(work), i32(QL), XQ, XS, XA, hp))
         st["pending"] = gemm(p + "attn_output.weight", XP, work, Y, False, resid=True)
 
     def ffn(il):
         p = "blk.%d." % il
         mixin(p + "post_attention_norm.weight")
         gemm3([p + "ffn_gate.weight", p + "ffn_up.weight"], [b["U1"], b["U2"]])
-        P.add(SK.k_smfold_qT, (NFF // HB, T), (512,), (b["U1"], b["U2"], s.sF, XP, i32(0), i32(0), i32(0), i32(HB), TT,
-                                                       i32(NFF), i32(NFF), i32(work), i32(NFF), XQ, XS, XA))
+        if fsplit:
+            P.add(SK.k_smfold_qa, (NFF // 512, T), (512,), (b["U1"], b["U2"], s.sF, XP, i32(0), i32(0), i32(0), TT, i32(NFF),
+                                                            i32(NFF), i32(work), i32(NFF)))
+            mix8(NFF)
+        else:
+            smf, smb = smfold(HB) if not HP else (SK.k_smfold_qT, 512)
+            P.add(smf, (NFF // HB, T), (smb,), (b["U1"], b["U2"], s.sF, XP, i32(0), i32(0), i32(0), i32(HB), TT,
+                                                i32(NFF), i32(NFF), i32(work), i32(NFF), XQ, XS, XA) + ((hp,) if smf is SK.k_smfold_qT else ()))
         st["pending"] = gemm(p + "ffn_down.weight", XP, work, Y, False, resid=True)
 
     emb = tp.emb
@@ -586,6 +825,12 @@ def build_plan(s, T, head, wb, aout=None, tokp=None):
         else:
             gdn(il)
         ffn(il)
+        if "FEAT" in b and il in _dsp.LAYERS:
+            # the layer's output (residual + the FFN's pending parts) of every token, for the DSpine drafter
+            add = st["pending"]
+            tadd(_Fn(_dsp.feat_kernel()), (D + 255) // 256, (256,),
+                 (st["h"], PART if add > 1 else Y, b["FEAT"], i32(D), i32(add), i32(_dsp.LAYERS.index(il)), i32(_dsp.NSLOT)),
+                 (D, max(add, 1) * D))
     if head:
         mixin("output_norm.weight")
         gemm(s.head_name, XP, work, b["YH"], False)
@@ -636,15 +881,16 @@ def build_commit(s):
 
 
 def build(eng, log):
-    s = eng.cards[0]
     t0 = time.time()
-    with cp.cuda.Device(s.card):
-        s.tc_plans = {}
-        for T in range(1, TMAX + 1):
-            for head in (True, False):
-                wb = 0 if (head and T > 1) else 1
-                s.tc_plans[(T, head)] = Graph(build_plan(s, T, head, wb))
-        s.tc_commit = Graph(build_commit(s))
+    for s in eng.cards:
+        with cp.cuda.Device(s.card):
+            s.tc_plans = {}
+            for T in range(1, TMAX + 1):
+                for head in (True, False):
+                    wb = 0 if (head and T > 1) else 1
+                    s.tc_plans[(T, head)] = Graph(build_plan(s, T, head, wb))
+            s.tc_commit = Graph(build_commit(s))
+    s = eng.cards[0]
     eng.tc = True
     with cp.cuda.Device(s.card):
         free = rt_free()
@@ -661,9 +907,16 @@ def run(eng, toks, pos, head):
     T = len(toks)
     if pos + T > eng.ctx:
         raise OverflowError("position %d is past the context (%d)" % (pos + T - 1, eng.ctx))
-    s = eng.cards[0]
-    g = s.tc_plans[(T, head)]
-    g.launch(list(toks) + [0] * (TMAX - T), pos)
+    tk = list(toks) + [0] * (TMAX - T)
+    for s in eng.cards:
+        s.tc_plans[(T, head)].launch(tk, pos)
+    if eng.W == 2:
+        _gdrv().cuCtxSetCurrent(eng.cards[0].tc_plans[(T, head)].ctx)   # CuPy work after the pass stays on card 0
+    dsp = getattr(eng, "dspine", None)
+    if dsp is not None and not (head and T > 1):      # (a verify pass: tc_step adds the accepted rows only)
+        dsp.ingest(eng.cards[0].tcb["FEAT"], pos, T)
+    if head and _mtp.DUMP is not None:
+        _mtp.DUMP.rows(eng, toks, pos)
 
 
 def _hist(self):
@@ -678,6 +931,9 @@ def _hist_set(self, pos, toks):
     h = _hist(self)
     if pos < len(h.h):
         h.truncate(pos)
+    dsp = getattr(self, "dspine", None)
+    if dsp is not None and pos < dsp.top:            # a rewind: the drafter's context drops the later positions
+        dsp.truncate(pos)
     while len(h.h) < pos:
         h.push(-1)
     for t in toks:
@@ -830,18 +1086,29 @@ def tc_step(self, tok, pos):
     _spec_flush(self)
     _hist_set(self, pos, [tok])
     k = getattr(self, "spec_k", 0) if getattr(self, "spec_ok", False) else 0
+    if k and getattr(self, "spec_auto", False) and self.spec_mode == "mtp":
+        k = 2 if pos <= AUTO_MTP_K2_MAX else 0      # measured: k=2 best up to 8K; above, no gain (off)
+    elif k and getattr(self, "spec_auto", False) and self.spec_mode == "draft2b":
+        k = 2 if pos < AUTO_B0_K2_MAX else 3        # measured: k=2 best at 512, k=3 from 1K
     k = min(k, self.ctx - pos - 1)
-    G = _guard(self) if k > 0 and os.environ.get("KINDI_SPEC_GUARD", "1") == "1" else None
+    G = _guard(self) if k > 0 and os.environ.get("KINDI_SPEC_GUARD", "1") == "1" and pos >= GUARD_FROM else None
     if G is not None:
         G.at(pos)
         if not G.want_spec():
             k = 0
     t0 = time.perf_counter()
     dr2 = getattr(self, "drafter", None) if k > 0 and self.spec_mode in ("draft2b", "both") else None
+    mt = getattr(self, "mtp", None)
     d = []
-    if k > 0:
+    dsp = getattr(self, "dspine", None)
+    if k > 0 and self.spec_mode == "mtp":
+        d = mt.draft(tok, pos, k)
+    elif k > 0 and self.spec_mode == "dspine":
+        d = dsp.draft(tok, pos, k)
+    elif k > 0:
         d = _hist(self).propose(k) if self.spec_mode in ("ngram", "both") else []
         if dr2 is not None and len(d) < (2 if self.spec_mode == "both" else 1):   # "both": n-gram if it has 2+
+            dr2.b2_on = getattr(self, "spec_b2", True) and (not getattr(self, "spec_auto", False) or pos < AUTO_B2_MAX)
             d = dr2.draft(_hist(self).h, pos, k)
         else:
             dr2 = None
@@ -859,8 +1126,12 @@ def tc_step(self, tok, pos):
             j = 0
             while j < len(d) and d[j] == A[j]:
                 j += 1
+        if dsp is not None:                          # the target's features of the accepted rows (tok, d[:j])
+            dsp.ingest(self.cards[0].tcb["FEAT"], pos, j + 1)
         if dr2 is not None:
             dr2.accept(j)
+        if mt is not None:
+            mt.seen(pos, j + 1, A[:j + 1])
         self._spq = [(pos + i, d[i - 1], A[i], i) for i in range(1, j + 1)]
         self._sppend, self._spn = True, 0
         st = self.spec_stats
@@ -876,8 +1147,9 @@ def tc_step(self, tok, pos):
             self.spec_presampled = A[0]
         return A[0]
     run(self, [tok], pos, True)
-    s = self.cards[0]
-    best = int(s.tcb["AOUT"][0])
+    best = argmaxes(self, 1)[0]
+    if mt is not None:
+        mt.seen(pos, 1, [best])
     if G is not None:
         G.note(False, 1, G.span(t0))
     if k:
@@ -889,12 +1161,27 @@ def tc_step(self, tok, pos):
 def tc_feed(self, tok, pos):
     _spec_flush(self)
     _hist_set(self, pos, [tok])
-    run(self, [tok], pos, False)
+    if getattr(self, "mtp", None) is not None:
+        self.mtp.gap()
+    run(self, [tok], pos, _mtp.DUMP is not None)
 
 
 def tc_feed_batch(self, toks, pos):
     _spec_flush(self)
     _hist_set(self, pos, toks)
+    if getattr(self, "mtp", None) is not None:
+        self.mtp.gap()
+    if _mtp.DUMP is not None:                    # the recorder hook (tools): every row with the head
+        i = 0
+        while i < len(toks):
+            n = min(TMAX, len(toks) - i)
+            run(self, toks[i:i + n], pos + i, True)
+            if n > 1:
+                commit(self, n)
+                if getattr(self, "dspine", None) is not None:
+                    self.dspine.ingest(self.cards[0].tcb["FEAT"], pos + i, n)
+            i += n
+        return
     i = _chunk.feed(self, toks, pos)             # whole chunks first (tensor-core GEMMs), the rest T <= 8 at a time
     while i < len(toks):
         n = min(TMAX, len(toks) - i)
@@ -902,18 +1189,42 @@ def tc_feed_batch(self, toks, pos):
         i += n
 
 
-def spec_begin(self, greedy, temperature=0.0, top_p=1.0, top_k=0, rng=None):
+def spec_begin(self, greedy, temperature=0.0, top_p=1.0, top_k=0, rng=None, min_p=0.0):
     """speculative decoding for the steps that follow: greedy requests, or sampled ones when the server passes its
     sampling settings and generator (speculative sampling)"""
     mode = os.environ.get("KINDI_SPEC", "0")
+    self.spec_auto = mode == "auto"
+    if mode == "auto":
+        # KINDI_SPEC=auto (the measured choice on a 3080): the DSpine block drafter when it is attached (27B); a model
+        # with its own MTP head drafts with it (greedy); a model with the 2B drafter uses it, plus the 2B's head (B2)
+        # below KINDI_SPEC_B2_MAX tokens of context
+        if getattr(self, "dspine", None) is not None:
+            mode = "dspine"
+        elif getattr(self, "drafter", None) is not None:
+            mode = "draft2b"
+        elif getattr(self, "mtp", None) is not None and greedy:
+            mode = "mtp"
+        else:
+            mode = "0"
+    if mode == "dspine" and getattr(self, "dspine", None) is None:
+        mode = "draft2b" if getattr(self, "drafter", None) is not None else "ngram"
     if mode in ("draft2b", "both") and getattr(self, "drafter", None) is None:
         mode = "ngram"
+    if mode == "mtp" and (getattr(self, "mtp", None) is None or not greedy):
+        mode = "0"                               # the MTP head drafts for greedy requests only (for now)
+    if _mtp.DUMP is not None:
+        mode = "0"
     self.spec_mode = mode
-    self.spec_k = int(os.environ.get("KINDI_SPEC_K", "4")) if mode in ("ngram", "draft2b", "both") else 0
+    self.spec_k = int(os.environ.get("KINDI_SPEC_K", "4")) if mode in ("ngram", "draft2b", "both", "mtp") else 0
+    if self.spec_auto and mode == "draft2b":
+        self.spec_k = 3
+    if mode == "dspine":                         # a whole block: the current token + BLOCK - 1 drafts (KINDI_SPEC_K is the 2B's)
+        self.spec_k = int(os.environ.get("KINDI_DSPINE_K", str(_dsp.BLOCK - 1)))
+    self.spec_b2 = greedy                        # B2 (the 2B's head extends the draft): greedy requests only
     self.spec_k = max(0, min(self.spec_k, TMAX - 1))
     self.spec_sp = None
-    if not greedy and rng is not None and os.environ.get("KINDI_SPEC_SAMPLE", "1") == "1":
-        self.spec_sp = (float(temperature), float(top_p), int(top_k), rng)
+    if not greedy and rng is not None and os.environ.get("KINDI_SPEC_SAMPLE", "1") == "1" and self.W == 1:
+        self.spec_sp = (float(temperature), float(top_p), int(top_k), rng, float(min_p or 0.0))
         if getattr(self, "_spsampler", None) is None:
             self._spsampler = sampling.Sampler(self)
     self.spec_presampled = None
@@ -937,15 +1248,27 @@ def tc_ylog(self):
     s = self.cards[0]
     r = getattr(self, "_ylog_row", 0)
     if getattr(self, "_aout_for", None) != (r, self._best):      # the sampler's band is relative to this row's best
-        self.aout[0] = self._best
+        with cp.cuda.Device(s.card):
+            self.aout[0] = self._best
         self._aout_for = (r, self._best)
-    return s.tcb["YH"][r * s.R_head:(r + 1) * s.R_head]
+    if self.W == 1:
+        return s.tcb["YH"][r * s.R_head:(r + 1) * s.R_head]
+    if getattr(self, "_ylog_for", None) != (r, self._best):      # two cards: both halves of the row on card 0
+        c1 = self.cards[1]
+        with cp.cuda.Device(c1.card):
+            y1 = cp.asnumpy(c1.tcb["YH"][r * c1.R_head:(r + 1) * c1.R_head])
+        with cp.cuda.Device(s.card):
+            h = self.head_split[1]
+            self._ylog[:h] = s.tcb["YH"][r * s.R_head:(r + 1) * s.R_head]
+            self._ylog[h:] = cp.asarray(y1)
+        self._ylog_for = (r, self._best)
+    return self._ylog
 
 
 def _dist(self, row, best):
-    """the server sampler's distribution (temperature, top-k, top-p; kindi.sampling.Sampler's own code) for row
-    `row` of the last pass: (token ids, probabilities)"""
-    temperature, top_p, top_k, _ = self.spec_sp
+    """the server sampler's distribution (top-k, top-p, min-p, temperature: kindi.sampling.distribution, the code
+    plain sampling uses) for row `row` of the last pass: (token ids, probabilities)"""
+    temperature, top_p, top_k, _, min_p = self.spec_sp
     self._ylog_row, self._best, self._ylog_ok = row, best, True
     smp = self._spsampler
     yl, nl, ymap = self.ylog, int(self.ylog_n), self.ylog_map
@@ -969,20 +1292,7 @@ def _dist(self, row, best):
         z = cp.asnumpy(yl[:nl]).astype(np.float64)
         ok = cand >= 0
         cand, z = cand[ok], z[ok]
-    k = max(1, min(kk or len(cand), len(cand)))
-    sel = np.argpartition(-z, k - 1)[:k] if k < len(cand) else np.arange(len(cand))
-    idx = cand[sel]
-    zz = z[sel] / temperature
-    zz -= zz.max()
-    p = np.exp(zz)
-    p /= p.sum()
-    order = np.argsort(-p)
-    idx, p = idx[order], p[order]
-    if top_p and top_p < 1.0:
-        keep = (np.cumsum(p) - p) < top_p
-        idx, p = idx[keep], p[keep]
-        p /= p.sum()
-    return idx, p
+    return sampling.distribution(cand, z, temperature, top_p, kk, min_p)
 
 
 def spec_accept(dists, d, rng):
@@ -1009,13 +1319,36 @@ def spec_accept(dists, d, rng):
 def verify(eng, toks, pos):
     """the T = len(toks) argmaxes after each token, the GDN state left as it was"""
     run(eng, toks, pos, True)
-    return [int(x) for x in cp.asnumpy(eng.cards[0].tcb["AOUT"][:len(toks)])]
+    return argmaxes(eng, len(toks))
+
+
+def argmaxes(eng, T):
+    """the argmaxes of the last pass's T rows; two cards: each card's best of its half of the vocabulary, the larger
+    logit wins (a tie goes to card 0, as in TPEngine.step)"""
+    if eng.W == 1:
+        return [int(x) for x in cp.asnumpy(eng.cards[0].tcb["AOUT"][:T])]
+    best = None
+    for s in eng.cards:
+        with cp.cuda.Device(s.card):
+            b = s.tcb
+            i = b["AOUT"][:T]
+            v = cp.asnumpy(b["YH"][cp.arange(T, dtype=cp.int64) * s.R_head + i])
+            g = cp.asnumpy(i).astype(np.int64) + eng.head_split[s.card]
+        if best is None:
+            best = [v, g]
+        else:
+            m = v > best[0]
+            best = [np.where(m, v, best[0]), np.where(m, g, best[1])]
+    return [int(x) for x in best[1]]
 
 
 def commit(eng, n):
-    s = eng.cards[0]
-    s.tcb["ctl"][0] = n
-    s.tc_commit.launch()
+    for s in eng.cards:
+        with cp.cuda.Device(s.card):
+            s.tcb["ctl"][0] = n
+        s.tc_commit.launch()
+    if eng.W == 2:
+        _gdrv().cuCtxSetCurrent(eng.cards[0].tc_commit.ctx)
 
 
 # ====================================================================================== drafters
@@ -1083,6 +1416,8 @@ def generate_spec(eng, ids, n, k=None, drafter=None, stats=None):
             while j < len(d) and d[j] == A[j]:
                 j += 1
             a = A[:j + 1]
+            if getattr(eng, "dspine", None) is not None:
+                eng.dspine.ingest(eng.cards[0].tcb["FEAT"], pos, j + 1)
             commit(eng, j + 1)
             st["drafted"] += len(d)
             st["accepted"] += j
@@ -1137,6 +1472,9 @@ class Draft2B(object):
         self.pend = None
         self.refeeds = 0
         self.resumes = 0
+        self.mtp = None                          # KINDI_SPEC_DRAFT_HEAD: the 2B's own MTP head extends its draft
+        self.b2 = False
+        self.b2_on = True
 
     def begin(self):
         self.want_snap = True
@@ -1195,15 +1533,35 @@ class Draft2B(object):
             with cp.cuda.Device(s.card):
                 g = self.g[k] = Graph(build_draft(s, k, self.M0, self.C0))
         x = hist[pos]
+        if self.mtp is not None and self.b2_on:
+            # mode B2: one 2B step, then the 2B's head guesses the rest of the draft from that step's hidden state
+            # (unchecked by the 2B; the main model verifies every token)
+            g = self.g.get(1)
+            if g is None:
+                with cp.cuda.Device(s.card):
+                    g = self.g[1] = Graph(build_draft(s, 1, self.M0, self.C0))
+            g.launch([x] + [0] * TMAX, p2)
+            d = [int(cp.asnumpy(s.tcb["AOUT"][:1])[0])]
+            if k > 1:
+                self.mtp.gap()
+                self.mtp.seen(p2, 1, d)
+                d += self.mtp.draft(d[0], p2 + 1, k - 1)
+            self.pend, self.b2 = (p2, x, d), True
+            return d
         g.launch([x] + [0] * TMAX, p2)
         d = [int(t) for t in cp.asnumpy(s.tcb["AOUT"][:k])]
-        self.pend = (p2, x, d)
+        self.pend, self.b2 = (p2, x, d), False
         return d
 
     def accept(self, j):
         """the verify accepted d[:j]: the draft model's history becomes hist[base:pos] + [x] + d[:j]"""
         p2, x, d = self.pend
         self.pend = None
+        if self.b2:                              # B2: the 2B read only x; back to before it, read x + the accepted
+            self.restore.launch()
+            self.e.feed_batch([x] + d[:j], p2)
+            self.h[p2:] = [x] + d[:j]
+            return
         if j == len(d):                          # all accepted: it read x, d[:-1]; d[-1] is still to read
             self.e.feed(d[-1], p2 + len(d))
             self.h[p2:] = [x] + d
@@ -1218,7 +1576,7 @@ def load_stream(self):
     """Shard._load for one card from the cached lane-layout weights, read in 256 MB pieces straight into card
     memory (the full load holds the 5.6 GB file plus a pinned staging copy in host memory). False: not cached."""
     tp = self.tp
-    key = "%s-w%d-c%d" % ((tp.man.get("source_sha256") or "pack")[:12], tp.W, self.card)
+    key = "%s-w%d%s-c%d" % ((tp.man.get("source_sha256") or "pack")[:12], tp.W, getattr(tp, "split_tag", ""), self.card)
     ipath = os.path.join(tp.pack, "g5_%s.json" % key)
     lpath = os.path.join(tp.pack, "g5n_%s.bin" % key)
     if not (os.path.exists(ipath) and os.path.exists(lpath)):
@@ -1281,9 +1639,10 @@ def install(log=print):
 
     def _slices(self):
         tern, flt = o_slices(self)
-        if "output.weight" not in self.tp.bi:          # tied embedding (the 2B): the head is token_embd
+        tied = getattr(self.tp, "tied_head", "output.weight" not in self.tp.bi)   # tp.py aliases a tied head in bi
+        if tied:                                       # tied embedding (the 2B): the head is token_embd
             tern["token_embd.weight"] = tern.pop("output.weight")
-        self.head_name = "output.weight" if "output.weight" in self.tp.bi else "token_embd.weight"
+        self.head_name = "token_embd.weight" if tied else "output.weight"
         return tern, flt
 
     def _bplans(self):
@@ -1304,9 +1663,9 @@ def install(log=print):
     _tp.Shard._slices, _tp.Shard.build_plans = _slices, _bplans
 
     def _load(self):
-        if not (self.tp.W == 1 and self.g5l and _tc.supported(self.card) and load_stream(self)):
+        if not (self.tp.W in (1, 2) and self.g5l and _tc.supported(self.card) and load_stream(self)):
             o_load(self)
-        if self.tp.W == 1 and self.g5l and _tc.supported(self.card):
+        if self.tp.W in (1, 2) and self.g5l and _tc.supported(self.card):
             self.sk = SpecKernels()
             repack(self, self.log)
 
@@ -1322,6 +1681,15 @@ def install(log=print):
             if _drafter[0] is not None and eng is not _drafter[0]:
                 eng.drafter = Draft2B(_drafter[0])
                 eng.log("speculative draft model attached: %s, ctx %d" % (_drafter[0].pack, _drafter[0].ctx))
+                if os.environ.get("KINDI_SPEC_DRAFT_HEAD"):
+                    eng.drafter.mtp = _mtp.MTPDraft(_drafter[0], os.environ["KINDI_SPEC_DRAFT_HEAD"], log=eng.log)
+            if os.environ.get("KINDI_SPEC") in ("mtp", "auto") and os.environ.get("KINDI_MTP_HEAD") and not _building_drafter[0]:
+                eng.mtp = _mtp.MTPDraft(eng, os.environ["KINDI_MTP_HEAD"], log=eng.log)
+            if getattr(eng, "_dsp_want", False) and not _building_drafter[0]:
+                if _dsp.fits(eng.cards[0]) and "FEAT" in eng.cards[0].tcb:
+                    eng.dspine = _dsp.DSpine(eng, os.environ["KINDI_DSPINE"], log=eng.log)
+                else:
+                    eng.log("dspine: not used (it drafts for the 27B on one NVIDIA card with the tensor-core plans)")
 
     _tp.Shard._load = _load
     _chunk.reserve = _reserve
@@ -1346,21 +1714,45 @@ def install(log=print):
         self._req_ctx = int(ctx)                  # the verify attention buffers are sized before the context fit
         os.environ["KINDI_BATCH"] = "1"           # (the tensor-core plans replace the batch plan)
         os.environ.setdefault("KINDI_MEM_RESERVE_MB", "256")   # the graphs are instantiated after the context fit
+        sm = os.environ.get("KINDI_SPEC")
+        hps = [os.environ.get("KINDI_MTP_HEAD") if sm in ("mtp", "auto") else None,
+               os.environ.get("KINDI_SPEC_DRAFT_HEAD") if sm in ("draft2b", "both", "auto") else None]
+        hps = [h for h in hps if h]
+        if _dsp.wanted() and not _building_drafter[0] and not getattr(self, "_dsp_rsv", 0):
+            # the DSpine drafter: its target features in the plans, its weights kept out of the context fit
+            self._dsp_want, self._dsp_rsv = True, _dsp.reserve_mb()
+            os.environ["KINDI_MEM_RESERVE_MB"] = str(int(os.environ["KINDI_MEM_RESERVE_MB"]) + self._dsp_rsv)
+        if hps and not _building_drafter[0] and not getattr(self, "_mtp_rsv", 0):
+            # the MTP heads' weights and buffers: kept out of the context fit (loaded after the build)
+            self._mtp_rsv = sum(os.path.getsize(h) // 2 ** 20 + 160 for h in hps)
+            os.environ["KINDI_MEM_RESERVE_MB"] = str(int(os.environ["KINDI_MEM_RESERVE_MB"]) + self._mtp_rsv)
         o_init(self, pack, ctx, *a, **k)
 
     _tp.TPEngine.__init__ = init_
     # KINDI_SPEC=draft2b|both: the draft model (KINDI_SPEC_PACK, a Ternary-Bonsai-2 2B pack) on the same card, built
     # first so the main model's context fit sees the memory it takes
-    if os.environ.get("KINDI_SPEC", "0") in ("draft2b", "both") and os.environ.get("KINDI_SPEC_PACK"):
+    if os.environ.get("KINDI_SPEC", "0") in ("draft2b", "both", "auto") and os.environ.get("KINDI_SPEC_PACK"):
         _building_drafter[0] = True
-        _drafter[0] = _tp.TPEngine(os.environ["KINDI_SPEC_PACK"], ctx=int(os.environ.get("KINDI_SPEC_CTX") or os.environ.get("KINDI_SPEC_WINDOW", "8192")),
-                                   log=lambda *a: log("draft: " + " ".join(str(x) for x in a)))
+        cards = os.environ.get("KINDI_CARDS")
+        os.environ["KINDI_CARDS"] = "1"
+        try:
+            _drafter[0] = _tp.TPEngine(os.environ["KINDI_SPEC_PACK"], ctx=int(os.environ.get("KINDI_SPEC_CTX") or os.environ.get("KINDI_SPEC_WINDOW", "8192")),
+                                       log=lambda *a: log("draft: " + " ".join(str(x) for x in a)))
+        finally:
+            if cards is None:
+                os.environ.pop("KINDI_CARDS", None)
+            else:
+                os.environ["KINDI_CARDS"] = cards
         _building_drafter[0] = False
     o_reset = _tp.TPEngine.reset
 
     def reset_(self):
         self._sppend, self._spq = False, []
         _hist(self).truncate(0)
+        if getattr(self, "mtp", None) is not None:
+            self.mtp.reset()
+        if getattr(self, "dspine", None) is not None:
+            self.dspine.reset()
         return o_reset(self)
 
     _tp.TPEngine.step, _tp.TPEngine.feed, _tp.TPEngine.feed_batch = step, feed, feed_batch

@@ -1,0 +1,17 @@
+diff --git a/kindi/__init__.py b/kindi/__init__.py
+index 031499d..3764bdb 100644
+--- a/kindi/__init__.py
++++ b/kindi/__init__.py
+@@ -4,11 +4,11 @@ Named after Abu Yusuf al-Kindi (c. 801-873), whose work on frequency analysis is
+ language modelling.
+ """
+ import os
+ import subprocess
+ 
+-VERSION = "0.3.0"
++VERSION = "0.6.0"
+ 
+ 
+ def _commit():
+     """the source commit (12 hex digits) or None: kindi/COMMIT, which git archive fills in (export-subst), else git"""
+     here = os.path.dirname(os.path.abspath(__file__))

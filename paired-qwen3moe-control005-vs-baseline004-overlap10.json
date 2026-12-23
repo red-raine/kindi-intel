@@ -1,0 +1,62 @@
+{
+  "control_pack": "B:\\models\\scratch\\kindi-qwen3moe-control-absmean",
+  "baseline_pack": "B:\\models\\scratch\\kindi-qwen3moe-control-absmean",
+  "control_run": "prepost-qwen3moe-control-arm005.json",
+  "baseline_run": "prepost-qwen3moe-baseline-arm004.json",
+  "ntokens_control": 20,
+  "ntokens_baseline": 20,
+  "ctx_control": 57,
+  "ctx_baseline": 57,
+  "flags_pre": {
+    "apply_chat_template": false,
+    "enable_thinking": false,
+    "reset_to_greeting": false,
+    "stop_on_eos": false,
+    "preamble_ids": null
+  },
+  "flags_post": {
+    "apply_chat_template": false,
+    "enable_thinking": false,
+    "reset_to_greeting": false,
+    "stop_on_eos": false,
+    "preamble_ids": null
+  },
+  "dataset_sha256_pre": "704c7fd1ad411e4db08c579bae0525ab4a14449973f645f3509f104f53c6c37e",
+  "dataset_sha256_post": "525366f4debd75b198121fd63e7e6a77c2ed16adf76ae7e51149095937c1ea6e",
+  "items_paired": 10,
+  "delta_score_mean": 0.0,
+  "ci_lo": 0.0,
+  "ci_hi": 0.0,
+  "resolvable": false,
+  "overlap_ids": [
+    "reason-0158",
+    "action-0048",
+    "code-0202",
+    "reason-0044",
+    "arith-0235",
+    "arith-0226",
+    "code-0028",
+    "action-0066",
+    "arith-0018",
+    "action-0106"
+  ],
+  "bootstrap": {
+    "block": 1,
+    "iters": 2000,
+    "rng_seed": 7,
+    "method": "iid resample of per-item deltas on the 10 overlapping items"
+  },
+  "per_item_deltas": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "note": "arm005 is 20 items; paired against baseline004 on their 10-item overlap only; delta is computed on that overlap."
+}

@@ -1,0 +1,58 @@
+=== why python_exec 'correct answer' strings scored no_function ===
+The harness extracts the function from prompt+output or output alone via _find_fn over ast.parse.
+For 'def is_even(n):
+    return', a COMPLETION like '(n % 2) == 0' is NOT a parseable function by itself.
+The harness wants a completed function definition, not a bare expression.
+
+So the correct item output for python_exec is the FULL function, e.g. the harness selftest uses:
+  completions['is_even'] = ' (n % 2) == 0
+'  appended to the prompt.
+
+---- code-0202 ----
+prompt: 'Complete the Python function. Return only code.\n\ndef is_even(n):\n    return'
+prompt tail (last 80): 'Complete the Python function. Return only code.\n\ndef is_even(n):\n    return'
+actual output: '.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER'
+
+  candidate prompt+output -> _extract_python_function: 'def is_even(n):\n    return' None
+  candidate prompt+output -> _extract_python_function: 'def is_even(n):\n    return' None
+  candidate prompt+output -> _extract_python_function: 'def is_even(n):\n    return' None
+  what a CORRECT completion would be for scoring: append to prompt the function body line
+  e.g. for is_even: prompt + ' (n % 2) == 0
+' parses as a full def and passes the tests
+
+---- code-0028 ----
+prompt: 'Complete the Python function. Return only code.\n\ndef sum3(a, b, c):\n    return'
+prompt tail (last 80): 'Complete the Python function. Return only code.\n\ndef sum3(a, b, c):\n    return'
+actual output: '.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER'
+
+  candidate prompt+output -> _extract_python_function: 'def sum3(a, b, c):\n    return' None
+  candidate prompt+output -> _extract_python_function: 'def sum3(a, b, c):\n    return' None
+  candidate prompt+output -> _extract_python_function: 'def sum3(a, b, c):\n    return' None
+  what a CORRECT completion would be for scoring: append to prompt the function body line
+  e.g. for is_even: prompt + ' (n % 2) == 0
+' parses as a full def and passes the tests
+
+---- code-0208 ----
+prompt: 'Complete the Python function. Return only code.\n\ndef sum3(a, b, c):\n    return'
+prompt tail (last 80): 'Complete the Python function. Return only code.\n\ndef sum3(a, b, c):\n    return'
+actual output: '.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER'
+
+  candidate prompt+output -> _extract_python_function: 'def sum3(a, b, c):\n    return' None
+  candidate prompt+output -> _extract_python_function: 'def sum3(a, b, c):\n    return' None
+  candidate prompt+output -> _extract_python_function: 'def sum3(a, b, c):\n    return' None
+  what a CORRECT completion would be for scoring: append to prompt the function body line
+  e.g. for is_even: prompt + ' (n % 2) == 0
+' parses as a full def and passes the tests
+
+---- code-0116 ----
+prompt: 'Complete the Python function. Return only code.\n\ndef max2(a, b):\n    if a >= b:\n        return a\n    return'
+prompt tail (last 80): 'n. Return only code.\n\ndef max2(a, b):\n    if a >= b:\n        return a\n    return'
+actual output: '_EPS_EPS.ENTER_EPS_EPS_EPS_EPS.ENTER_EPS.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER_EPS.ENTER.ENTER_EPS_EPS'
+
+  candidate prompt+output -> _extract_python_function: 'def max2(a, b):\n    if a >= b:\n        return a\n    return_EPS_EPS.ENTER_EPS_EPS_EPS_EPS.ENTER_EPS.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER_EPS.ENTER.ENTER_EPS_EPS' None
+  candidate prompt+output -> _extract_python_function: 'def max2(a, b):\n    if a >= b:\n        return a\n    return_EPS_EPS.ENTER_EPS_EPS_EPS_EPS.ENTER_EPS.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER_EPS.ENTER.ENTER_EPS_EPS' None
+  candidate prompt+output -> _extract_python_function: 'def max2(a, b):\n    if a >= b:\n        return a\n    return_EPS_EPS.ENTER_EPS_EPS_EPS_EPS.ENTER_EPS.ENTER.ENTER.ENTER.ENTER.ENTER.ENTER_EPS.ENTER.ENTER_EPS_EPS' None
+  what a CORRECT completion would be for scoring: append to prompt the function body line
+  e.g. for is_even: prompt + ' (n % 2) == 0
+' parses as a full def and passes the tests
+

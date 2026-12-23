@@ -1,0 +1,10 @@
+diff --git a/tools/astvalid/cases/c02_alias_chain.py b/tools/astvalid/cases/c02_alias_chain.py
+deleted file mode 100644
+index cc777c0..0000000
+--- a/tools/astvalid/cases/c02_alias_chain.py
++++ /dev/null
+@@ -1,4 +0,0 @@
+-"""The value arrives through an alias."""
+-x = 1
+-y = x
+-y = "one"

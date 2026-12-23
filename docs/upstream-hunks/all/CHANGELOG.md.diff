@@ -1,0 +1,376 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 1edab6d..fe5725a 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,126 +1,258 @@
+ # Changelog
+ 
+-## Unreleased
++## 0.6.0 (2026-11-12)
+ 
+ ### New
+ 
+-- **Pinning that pins the cores it claims.** `tools.bitnet_gemm.tmac`'s Windows topology probe read
+-  `SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX` as two WORD headers where the API has a DWORD relationship and a DWORD
+-  size, so the size field read 0, the loop broke on the first record and every mask fell back to one logical processor
+-  without a word. On this 8C/16T host that made `pin_affinity(8)` mean **four cores with both SMT threads**, and every
+-  table measured that way said "8 physical cores" over logicals 0-7. The parse is fixed, every table prints its mask,
+-  and the selftest asserts that each logical belongs to exactly one core's mask. Re-measured, tiling the LUT GEMV wins
+-  **1.80x [1.71, 1.91]** at expert width instead of 1.55x and the narrow-width `512 x 512` win is gone; the pair
+-  table's lead over the best tiled LUT arm narrows to 1.22x. [docs/TERNARY-LUT-AND-PAGING-2026.md](docs/TERNARY-LUT-AND-PAGING-2026.md).
+-- **GLM-5.3-Flash and MiniMax M3 conversion support.** `kindi convert` recognises `glm5-next` and `minimax-m3` and
+-  writes a **catalog pack** for them: `kindi_pack.json` plus `tensors.json` with every tensor's shape, type, bytes and
+-  role in its block, the geometry the header declares, the attention its tensors prove, a byte price per group, what a
+-  ternary pass would cover, and the blockers that say why there is no CPU route (MLA/KDA and MSA attention). No weights
+-  are copied, because a manifest claiming a CPU pack for a file the engine cannot decode a block of is worse than no
+-  pack. `kindi recipes --for` reads the same table, so detection and the catalog cannot disagree about a file.
+-  [docs/IMPORT-CATALOG.md](docs/IMPORT-CATALOG.md).
+-- **`kindi refit`.** Keeps every ternary code and re-derives every 128-weight block scale against a target pack: the
+-  closed form `s = <w, c> / <c, c>` a block, clipped at 0 (a block scale is a magnitude), and a block with no codes
+-  keeping the scale it came in with. No training and no code moves, so the pack's size does not change. It writes a new
+-  pack - `dpm.bin`/`dscale.bin` re-derived, the code and float files copied or hard-linked - records the target and
+-  what it compared in `kindi_pack.json`, and re-reads its own output through `packio` before returning. Priced with
+-  `tools.nll --against` on the 27B pair whose codes are byte-identical: [docs/PACK-ZOO.md](docs/PACK-ZOO.md).
+-  `--retable` is its storage control - the same codes and the same scale values, only the 8-bit tables rebuilt - which
+-  on that pair moves 0 of 209,920,000 values and prices at +0.00000 nats, so the refit's delta is the values it writes
+-  and not the encoding it writes them in.
+-- **`kindi recipes` and `--scan`.** Reads a GGUF header (family, depth, width, experts, context, rope scaling, tensor
+-  types) without touching tensor data, and prints the conversion plan for a job - `coder`, `agent`, `rag`, `search`,
+-  `science`, `chat` - with the reasons a file cannot support it. `--scan DIR` does it for every model under a
+-  directory. [docs/RECIPES.md](docs/RECIPES.md).
+-- **`--scheme gsq`.** Fits the ternary codes and the group scale together (Gumbel-Softmax relaxation, then
+-  least-squares alternation). 11.4% below `lsq` in weight error on heavy-tailed matrices, level on Gaussian ones.
+-- **`--budget BYTES`.** Chooses which tensors stay f32 under an exact byte budget, by dynamic programming with the
+-  fractional bound reported when the table is too large to solve exactly.
+-- **`kindi fetch kaggle:OWNER/DATASET[/MEMBER]`.** Kaggle has no per-file endpoint and no hash, so the dataset archive
+-  is downloaded, the named member is extracted, and the limits are stated.
+-- **`tools.bitnet_gemm.copytest`.** Answers whether a read rate is the medium, the Windows path or a cache by putting
+-  one file through `ReadFile` unbuffered, `ReadFile` buffered, `CopyFileExW` and 4 KB random in one process, plus a
+-  read-during-commit curve. It retires this tree's 1.67 GB/s and "~9 ms expert read": a write-back cache takes writes
+-  at 1.84 GB/s and commits them at 68 MB/s, so reads of a 2 GB file that is still being committed run at 0.14 GB/s for
+-  the 30 s that takes, then return to 3.68. With the drive idle an expert read is **3.3-4.0 ms**, not 9.5, so the
+-  double-buffer ceiling is 33% rather than 17% and one expert read is made free by 2 tokens rather than 5-6. The copy
+-  itself settles nothing upward - it is read+write on one medium, so its one-way share is a floor on the device, never
+-  a ceiling on reads. [docs/TERNARY-LUT-AND-PAGING-2026.md](docs/TERNARY-LUT-AND-PAGING-2026.md).
+-- **`--read MS` on `prefetch_budget` and `cluster_budget`.** The read rate those two models were hard-wired to is the
+-  commit-bound one; both now take the rate they should be run with. At the idle 3.7 ms the prefetch crossover moves
+-  from B=8 to B=4 and its best batch from B=4-6 to B=2, and the clustering crossover from B=8 to B=2 (chosen groups)
+-  or B=4 (random) - the ordering and the conclusion survive, the batch numbers do not.
+-- **`tools.bitnet_gemm.batch_stream`.** Runs the batched expert-paging pipeline instead of modelling it: a reader thread
+-  fills the next 15.8 MB expert while the production kernel multiplies the current one into the batch. At batch 8
+-  streaming is 2.3-7x worse than residency on this host - a read costs ~20 ms with the batch computing rather than the
+-  9.5 ms it costs alone, and the captured router fetches 4.4 experts per token at that size. [docs/TERNARY-LUT-AND-PAGING-2026.md](docs/TERNARY-LUT-AND-PAGING-2026.md).
+-- **`tools.bitnet_gemm.libcompare`, and `kc_rows8_gemv` in the CPU library.** Puts the pair-table kernel and the T-MAC
+-  LUT on one matrix in one process, which is the comparison the paging note had been making across sources. The two
+-  agree to 2.2e-07 of their largest output, so correctness is not what separates them - speed is, and **the shipped pair
+-  table wins**: 1.7-2.2x at 2048 x 1920 and 2.8-2.9x at 14336 x 4096, at one thread and at eight, pinned to physical
+-  cores with 45 paired rounds an arm and reproduced in two runs. The first version of the harness left the LUT's OpenMP
+-  thread count unset, and the "LUT 1.8x faster at one thread" it reported was that label rather than a kernel. No repack
+-  is justified by speed: the best tiled LUT arm is still 1.22x behind the untiled pair table. `--sweep` is not a result
+-  yet - thread scaling on this host is non-monotone at 47% background load, and pairing does not make arms exchangeable
+-  when they contend with the background differently.
+-  [docs/TERNARY-LUT-AND-PAGING-2026.md](docs/TERNARY-LUT-AND-PAGING-2026.md).
+-- **`tools.expert_merge.prune`.** Which experts a layer can simply not have, under an exact per-layer byte budget,
+-  decided from the captured router log and solved by the RCO knapsack - `drop` for 0 bytes and the expert's routing
+-  mass as its error, `keep` for its bytes and no error. On Qwen3-Coder-30B-A3B (48x128 experts, 208.5 MB a layer)
+-  keeping 96, 80 and 64 of 128 costs 7.31, 6.11 and 4.89 GB of the 9.77 GB of expert weights and gives up 0.6%, 2.1%
+-  and 5.6% of the routing mass; 40 of 128 experts in some layers were never routed to at all. The plan is applied as a
+-  router mask, so the two arms of the NLL gate share one loaded pack; on 94 held-out tokens the 96-expert plan scores
+-  -0.0171 nats/token (-0.0625..+0.0469) and the 64-expert plan -0.0712 (-0.2194..+0.0595), so neither costs anything
+-  measurable and neither interval settles the sign. [docs/EXPERT-PRUNE.md](docs/EXPERT-PRUNE.md).
+-  **`--protect L:E,...` / `--protect-json superex.json`** is the guard routing mass cannot provide: the flagged experts
+-  are taken out of each layer's budget first and kept unconditionally, so the solve is the same knapsack at a smaller
+-  budget. It spends budget rather than raising it and refuses a guard that does not fit. On this pack the four experts
+-  `superex` flags at 100x their layer's median cost **0.07% of the expert weights** to protect, and 0.006 points of mass
+-  at 64 of 128 - which is where the guard earns its place, since the unguarded 64 plan drops L1E68 at mass rank 92. A
+-  `superex` profile passed here is re-thresholded rather than read from its stored mask, because the older artifacts
+-  carry the global 10%-of-peak cut (31 experts) under the same key. **Gated on 1,785 held-out tokens:** at 96 the guarded
+-  plan is byte-identical to the unguarded one (**+0.0173, CI -0.0012..+0.0361**, marginal - the same verdict as before);
+-  at 64 it keeps E68 for **+0.0914 (+0.0445..+0.1401)** against the unguarded arm's **+0.0963 (+0.0505..+0.1443)** on the
+-  same tokens. So the outlier is 0.0049 of that 0.0963 loss: the guard stops a catastrophe on a corpus that re-ranks
+-  mass, it does not make a 50% reduction lossless - and the earlier reading that E68 *caused* the 64 arm's cost is
+-  retracted.
+-- **`tools.expert_merge.mergepack`.** Writes the pack the merge question needs: each co-activated group becomes one
+-  expert, every non-expert tensor copied byte for byte, the router one pooled row a group, `expert_count` patched to
+-  match - so the before/after is two models read by the same reader, not two settings. Co-activation is partitioned by
+-  average linkage under a size cap (64 groups of 128 experts is 64 pairs; 17.7% of a token's routing weight lands in a
+-  group another slot also picked) and fused by mass-weighted mean, because `merge.py`'s alignment gate refuses every
+-  routed pair. K-quants decode here but do not encode, so both arms are written at one type through one path and
+-  `--groups 128 --expert-type Q4_0` is the unmerged control. On 94 held-out tokens: control 4.9053, merged 64 pairs
+-  **6.2641**, i.e. **+1.3588 nats/token** (+0.8984..+1.8029) and ~3.9x the perplexity for half the expert bytes
+-  (8.16 GB against the control's 16.32 GB). [docs/EXPERT-MERGE.md](docs/EXPERT-MERGE.md).
+-- **`mergepack --retopk` / `--used N` and `--compare`.** The first rewrites `expert_used_count` and copies every other
+-  byte, so the same merged weights can be walked at another routing breadth; the second gates packs that already exist
+-  with one baseline walk for every arm. On the 64-pair pack, read at the control's own fraction (4 of 64 = 8 of 128 =
+-  6.25%) instead of the shipped 8 of 64: **6.3071**, i.e. **+1.4018** (+0.9031..+1.8329) against the control. Matching
+-  the fraction costs another ~0.043 nats, so the k/N asymmetry was flattering the merge and +1.36 was a lower bound -
+-  by about a thirtieth of the claimed cost, not a large share of it.
+-- **`tools.bitnet_gemm.cluster_budget`.** Measures whether clustering experts cuts paged bytes enough to stream at
+-  batch 1, from a captured router log rather than from an assumption about overlap: 12 clusters take the streaming
+-  crossover from B=64 to B=8 and the table from 58.8 GB to 5.5 GB, but a random partition of the same size reaches
+-  B=8 too, and batch 1 still reads 5.24 matrices against the 1.52 it would need. It also reports what the merge
+-  replaces: 59.5% of a token's routing weight at 12 clusters would be computed by an averaged matrix.
+-  [docs/TERNARY-LUT-AND-PAGING-2026.md](docs/TERNARY-LUT-AND-PAGING-2026.md).
++- **DeepSeek V4.1 Flash is a supported model** ([docs/DEEPSEEK.md](docs/DEEPSEEK.md)). It uses one CUDA card with
++  12 GB or more and host RAM for the experts. A second card can hold hot experts. It drafts with DSpark and saves its
++  prompt cache.
++  - On one RTX 3060 12 GB, a Quadro M4000 as the expert card and two Xeon E5-2673 v4 CPUs, Kindi writes 18.7
++    tokens/s with DSpark (the default). It reads a real-text prompt at about 95 to 100 tokens/s.
++  - `tools/install_dsv41.sh` checks the host and picks a profile. The big-RAM profile is measured. The NVMe profile is
++    experimental, and we did not measure it yet.
++  - The script downloads the files and checks their sha256. It writes a systemd service. It does not replace an
++    existing service without `--force`.
++  - `python -m kindi.dsv41 verify` checks 20 prompts of 64 tokens against the reference. The gate is 98.5% top-1
++    agreement. Each miss must be a near-tie, with a top-2 gap of 0.75 or less.
++  - The default numerics are DeepSeek's own FP8/FP4 rounding. `--flags 160` uses the rounding of the reference.
++- **Nemotron 3.5 Lightning 30B-A3B (ternary).** Kindi has a backend for Nota AI's ternary version of NVIDIA
++  Nemotron 3.5 Lightning 30B-A3B (GGUF by boro64, Q2_0). Use `kindi use lightning-30b`. The model has Mamba-2,
++  mixture-of-experts and attention layers. On an RTX 3080 at 190 W, Kindi writes 310 tokens/s at 512 tokens and
++  277 at 32K (llama.cpp 202 and 182). It reads a 32K prompt at 3,777 tokens/s (llama.cpp 2,138). On an RTX 3090
++  at 220 W, it writes 341 tokens/s at 512 tokens (llama.cpp 284). On a GTX 1080 with 8 GB, 95 of the 128 experts
++  of each layer are on the card, and Kindi writes 75 tokens/s after a text prompt of 512 tokens (llama.cpp, with the experts of 9 layers on
++  the CPU: 4.7). On a Quadro K6000, it writes 61.9
++  tokens/s and reads 206 tokens/s at 512 tokens (llama.cpp 35.1 and 165). The server supports chat, streaming, the thinking block and tool calls.
++  [docs/CARDS.md](docs/CARDS.md) and [docs/BENCHMARKS.md](docs/BENCHMARKS.md) give the numbers. The weights are
++  not part of Kindi; their licence is OpenMDW 1.1.
++- **Host-memory experts.** On cards with less than 10 GB, the least used experts of the Lightning model stay in
++  host memory. The card reads them over PCIe. During generation, each layer keeps its last used host experts in 10
++  slots on the card (`KINDI_LT_DCACHE`), so an expert that the next token uses again is
++  not read again. On an RTX 2070 SUPER (8 GB, PCIe 3.0 x16), Kindi writes 116.4 tokens/s after a 512-token text
++  prompt and 120.3 after 8K (llama.cpp on the same card, with the experts of 12 layers on the CPU: 113.5 and
++  111.8), and reads 2,121 tokens/s (llama.cpp 1,137).
++- **Nemotron 3.5 Lightning is a supported model.** The installer offers it (`--model lightning`) on NVIDIA cards
++  with 6 GB or more from the GTX 10 series on, on the Tesla P100 and on the 12 GB Kepler cards, after the 27B. The
++  default context is 32K.
++- **One mixture-of-experts placement for every MoE engine** (`kindi/moe.py`). It decides which experts of which
++  layer go to the card, to host memory and (for the DeepSeek engine on hosts with little RAM) to the disk, from
++  measured pick counts (`kindi/lightning-experts.json` now has them). With host experts, the card slots go to the
++  most used experts over all layers. `KINDI_MOE_WEIGHTED=0` keeps the same count in each layer.
++- **The DSpine drafter for the 27B** ([docs/DSPINE.md](docs/DSPINE.md)). It is a block drafter that reads five
++  layers of the 27B. Its weights are Apache-2.0. The output is the same as plain decoding.
++  - RTX 3080 at 190 W, context 32768: DSpine writes 115.5 tokens/s and accepts 3.10 tokens per pass.
++  - The installer downloads DSpine for the 27B on tensor-core cards. `KINDI_SPEC=auto` uses it. `--no-dspine` keeps
++    the 2B drafter.
++- **Exact token counts and the real context.** New endpoints: `/v1/tokenize` and `/v1/detokenize`. With
++  `"dry_run": true`, a request gives the exact `prompt_tokens` and does not generate. `/v1/models` gives the context
++  limit (`max_model_len`, `meta.n_ctx`). A prompt that does not fit gets an HTTP 400 at once, with the code
++  `context_length_exceeded`.
++- **Progress during long reads.** A stream gets a `: kindi progress {...}` comment every 10 s. A client that does not
++  stream can ask for keep-alive spaces with `kindi_keepalive`.
++- **A save after each turn.** The server writes the state to the disk in the background after each answer. A restart
++  does not lose the turn. DeepSeek in thinking mode saves the state before `<think>`.
++- **Conversations by session.** Send the `X-Kindi-Session` header, or `kindi_session` or `user`. When the cache is
++  full, older states of a session go before the newest states of other sessions. The DeepSeek server keeps 2 to 4
++  conversations in RAM with `--slots N`.
++- **Priority.** A request is chat (the default) or background (`kindi_priority`, `X-Kindi-Priority`). Chat goes
++  first. A background read stops between chunks for a chat request. Then it continues from the cache, and the answer
++  does not change.
++- **DeepSeek sampling.** The server uses temperature, top_p, top_k and min_p. DSpark drafts for sampled requests too,
++  and the output has the distribution of plain sampling. A repeat guard is on by default.
++- **`/health` reports drafting:** the method, the drafter, and the drafted and accepted tokens of the last request.
++- **`install.sh --lan`** serves the local network. It makes an API key in `~/.kindi/api-key` and gives the key to the
++  container in an env file. `--api-key K` sets the key. `--lan` is off by default.
++- **Kindi Bridge in the installer.** It is optional: `--with-bridge`, `--no-bridge` and `--bridge-source D`, and
++  `-WithBridge` on Windows. Bridge 0.6.0 shows the Kindi servers and their features. Its menus are Agents, Schedule,
++  Kindi, Files, System, View and Help. The manual has a Kindi Bridge chapter. Bridge is AGPL-3.0, as Kindi is.
++- **AH-Nanbeige4.3-33B with an 8-bit K/V cache.** The new default is `kv_cache auto`. It uses f16 when the model and
++  the f16 cache fit at the chosen context. Otherwise it uses q8_0. Both caches pass `kindi verify`. The q8_0 check
++  counts the tokens up to the first difference from the f16 reference. Kindi keeps 475 of 586 tokens.
++- **Kindi on Windows 10 and 11 with one PowerShell command** (`install.ps1`, [docs/WINDOWS.md](docs/WINDOWS.md)).
++  - The installer checks the PC: x86-64, the Windows build, virtualization, RAM, the GPU driver and the proxy.
++  - It turns on WSL2 if it is off. After the restart, it continues by itself.
++  - It makes a WSL2 distribution only for Kindi (Ubuntu 24.04 from Canonical, sha256-checked). It does not change your
++    other distributions.
++  - It uses Docker Desktop if you have it. If not, it installs Docker Engine and the NVIDIA container toolkit in the
++    Kindi distribution.
++  - It checks that the GPU reaches WSL2, and it runs `install.sh` inside. Then it checks the server on
++    `http://localhost:8093` from Windows.
++  - It adds the Kindi Console (status, chat, logs, API settings), a shell item, an uninstall item and a Settings > Apps
++    entry.
++  - AMD GPUs use the CPU engine on Windows, because WSL2 has no `/dev/kfd`. A native Windows build is not in 0.6.0.
++- **`install.sh` under WSL2.** It finds `nvidia-smi` in `/usr/lib/wsl/lib`. It says that the RAM is the RAM of the
++  WSL virtual machine. It does not make kernel changes (gpu-unlock, the 780M option). It uses the GPU support of
++  Docker Desktop.
++- **The model on the first start of a Kindi container.** Set `KINDI_MODEL` to a model id or to a GGUF file in the volume. The container
++  downloads the model and checks its sha256. It builds the pack once into `/data/packs/<name>` and uses it again at
++  the next starts. Two containers on the same volume build it once. `KINDI_VERIFY_ON_START=1` runs `kindi verify`
++  once for each pack and kind of card.
++### Changed
++
++- DeepSeek: the card does its part of each layer in fewer steps, and some kernels run at the same time. The card
++  time for each token goes from 34.6 to 24.1 ms. The output does not change, bit for bit.
++- DeepSeek: DSpark calculates the cost of a draft from the experts that all the drafted tokens use together. This
++  is on by default. The output does not change.
++- The images run as the user 1000:1000, not as root. With rootless Docker, the installer now uses `-u 0:0`.
++- The CUDA image does not have the CUDA static libraries, NPP and nvJPEG. Kindi does not use them.
++- Drafting on the tensor-core path uses `KINDI_FD=1` when `KINDI_FD` is not set. With `0`, a drafted answer could be
++  different from plain decoding at near-ties. 0.5.0 had this too. The profiles of the installer already set `1`.
++- The installer names more cards correctly with the 470 driver. The Maxwell Quadro M cards are compute 5.2 (it
++  printed sm_50). The Tesla P100 is sm_60 (it guessed 6.1). The A100 is sm_80 (it matched a Maxwell pattern).
++
++### Fixed
++
++- DeepSeek: when `max_tokens` or the context stopped a reply in its tool calls, the server sent the raw tool-call
++  markup as text. Now the reply has `finish_reason` "length", the complete calls, and the cut call with the start
++  of its arguments, as in the OpenAI API. A request without `max_tokens` can use the remaining context (the limit
++  was 4096 tokens).
++- Lightning on 8 GB cards with host experts stopped with "out of memory" at the decode slots (an RTX 2070 SUPER):
++  the plan's reserve of 350 MB did not cover what the plan does not count. The engine now frees everything, keeps
++  free what the failed allocation was short of (plus 96 MB), and plans again (up to 3 times). `kindi verify` passes
++  on the RTX 2070 SUPER.
++- Tool calls of the Lightning server: one call per reply unless the request asks for `parallel_tool_calls` (the
++  model could write the same call 20 times, 3,000+ tokens), a repeated call ends a parallel reply, a call cut by a
++  stop token is closed and parsed (a call without a required parameter is still dropped), the slips
++  `<parameter=name=value>` and `</function_call>` are read, a `<tool_call>` quoted in backticks is text, and a call
++  of a tool that the request did not offer (the chat template's example call) is not returned. 57 of 60 test
++  requests come back as correct calls (`tools/lt_tooltest.py`, 5 rounds), without the long repeated-call replies.
++- Sampled speculation used the temperature before top-p, and it did not use min_p. So the server turned drafting
++  off for min_p requests. Now plain and speculative sampling use one distribution (#32).
++- On native Windows, the host RAM read 8 GiB, so the checkpoint budget was too small (#4).
++- A parked conversation was removed at once when the cache was full (#26).
++- `install.sh --dry-run --yes` waited for a sudo password on a computer without Docker.
++- The sampled DeepSeek path gave HTTP 500.
++
++### Thanks
++
++- The Nemotron 3.5 Lightning backend was started by the work of slavalevski-tech
++  ([github.com/slavalevski-tech/kindi](https://github.com/slavalevski-tech/kindi)). slavalevski-tech first ran this model on Kindi
++  and shared that backend under the Kindi CLA 1.1. That work set the scope of the backend. The Kindi code is a new
++  implementation ([docs/dev/LIGHTNING-CLEANROOM.md](docs/dev/LIGHTNING-CLEANROOM.md)). Thank you.
++
++### Not in 0.6.0
++
++- Gemma 4 31B Dense: Kindi was not faster on the same cards (two RTX 3080s).
++- Qwen3.8-Flash-Next on many cards: moved to 0.7.0.
++- The RTX 20 speed work: moved to 0.8.0.
++
++### Container images (added on 2026-11-12)
++
++- Ready-made images are on GitHub's container registry ([docs/CONTAINERS.md](docs/CONTAINERS.md)): `ghcr.io/ahtx/kindi:0.6.0-cuda`, `ghcr.io/ahtx/kindi:0.6.0-rocm6`, `ghcr.io/ahtx/kindi:0.6.0-rocm7`, and the
++  moving tags `cuda`, `latest`, `rocm6`, `rocm7`. Each image passed `kindi verify` on a real card before it was published: `0.6.0-cuda` on NVIDIA GeForce RTX 3080; `0.6.0-rocm6` on AMD Radeon Graphics (with HSA_OVERRIDE_GFX_VERSION=11.0.2); `0.6.0-rocm7` on AMD Radeon 780M Graphics (RDNA3, run with HSA_OVERRIDE_GFX_VERSION=11.0.2).
++- `compose.yaml` and `compose.amd.yaml` start a server with Docker Compose or podman-compose, without a clone or a build.
++
++## 0.5.0 (2026-11-09)
++
++### New
++
++- **The NVIDIA CMP 170HX (GA100, sm_80) is a supported card.** The board that we measured has 40 GB of HBM2e
++  (device id 0x2082) on PCIe gen4 x16, and its FP32 FMA rate is not limited. Kindi writes faster than llama.cpp on
++  the same card for the 27B (one and two cards) and for AH-Nanbeige4.3-33B IQ3_XXS (one and two cards, up to 32K
++  tokens of context). We did not test the CMP 170HX board with 8 GB.
++  [docs/CARDS.md](docs/CARDS.md) and [docs/BENCHMARKS.md](docs/BENCHMARKS.md) have the numbers.
++- **The b2 weight copy (sm_80).** On sm_80 cards with 20 GB or more, the decode products read a second copy of the
++  ternary weights with 2 bits for each digit. Each mma register then needs one logic operation instead of the
++  five-trit decode. The products are bit-identical. The copy is 1.29 times the size of the weights. `KINDI_TC_B2=0`
++  turns it off.
++- **The 4B on the tensor-core path.** Widths that are not a multiple of 1024 (the 4B: 2560) use padded units. On an
++  RTX 3080 at 190 W, the 4B writes 258 tokens/s at 512 tokens (the single-card engine: 118).
++- **The AMD Radeon 840M (RDNA 3.5, gfx1152) is a supported graphics unit.** It is the graphics unit of the Ryzen AI 5
++  340. ROCm runs it natively, without `HSA_OVERRIDE_GFX_VERSION`. On the same computer and with the same model files,
++  Kindi writes faster than llama.cpp for the 2B, 4B, 9B and 27B, at 512 and 8K tokens, and it reads the 27B faster.
++  [docs/CARDS.md](docs/CARDS.md) and [docs/BENCHMARKS.md](docs/BENCHMARKS.md) have the numbers.
++- **AMD Radeon 8060S (Strix Halo, Ryzen AI MAX+ 395, gfx1151).** Kindi runs the 2B, 4B, 9B and 27B on it, and
++  `kindi verify` passes on all four. On the same computer and with the same model files, Kindi writes and reads
++  faster than llama.cpp for all four models, at 512 and 8K tokens. [docs/BENCHMARKS.md](docs/BENCHMARKS.md) has the
++  numbers.
++- **The `kindi-rocm7` image for RDNA 3.5.** The installer finds gfx1150, gfx1151 and gfx1152 graphics and builds
++  `kindi-rocm7:0.5.0` (`docker/Dockerfile.rocm7`: ROCm 7 with HIP 7.16 and CuPy 14.2.0). These graphics units do not
++  need `HSA_OVERRIDE_GFX_VERSION`. The installer offers the 27B, 9B, 4B and 2B on them. We did not measure Strix Point
++  (gfx1150). RDNA3 graphics (gfx1100-gfx1103, the Radeon 780M) keep the `kindi-rocm` image (ROCm 6.3.3).
++
++### Changed
++
++- The new decode defaults (128-position flash-decode chunks, 4-warp product blocks and the one-pass RMS fold on
++  cards with 80 SMs or more, the thread-per-element SiLU fold, NVRTC's own `expf` in the tensor-core kernels) are on
++  for sm_80 and sm_86 only. Other cards keep the 0.4.0 behaviour until we measure them. `KINDI_TESTED_CC` adds a
++  compute capability (for example `8.9`).
++- The bank-free IQ3_XXS codebook of the 33B decode is on for sm_80 only (on an RTX 3090 it was 14% slower).
++- `kindi verify` counts a first difference as a tie when llama.cpp's own top-2 gap there is under 0.01 nats, or when
++  another llama.cpp run of the same file gives Kindi's token. This is the rule of the 33B backend. The 4B and 27B
++  references have the gaps (`tools/bonsai_gaps.py` makes them from a running llama-server).
++- Weights go to the card with a plain synchronous copy (a large pinned staging buffer failed on hosts with little
++  free memory).
++- On AMD graphics, the GEMV configurations are set for each graphics unit (the Radeon 780M and the Radeon 840M).
++  Kindi times the configurations at start on other AMD graphics units. On AMD, a row-parallel product uses 8 column
++  splits at most, because 16 splits changed the 27B output on the 840M.
++- On the Radeon 8060S (gfx1151), the 2B, 4B and 9B use the plan engine, with GEMV kernels and settings for this
++  unit. Kindi waits for the graphics unit in a loop instead of a blocking wait (the blocking wait woke late at
++  random). `KINDI_BLOCKING_SYNC=1` keeps the blocking wait.
++- The installer finds AMD graphics on computers and containers without `lspci`.
++- Kindi copies the weights to the card in pieces, one tensor at a time. The host does not keep a full copy of the
++  weights. A computer or container with 2 GB of free memory can load the 9B and the 27B.
++
++### Fixed
++
++- The 9B on the tensor-core path stopped with an illegal memory access (the embedding fold had a 1024-value buffer
++  for Hadamard blocks of 4096).
++- The 9B on the tensor-core path differed from llama.cpp at prompt 1 token 36 with Kindi's own `expf`; it is
++  token-exact with NVRTC's `expf`.
++- The 9B on AMD graphics gave wrong output (`kindi verify` FAIL). A barrier in the embedding kernel was inside a
++  condition, so on AMD the waves did not wait for each other. The 9B is now token-exact on the Radeon 780M and 840M.
++- On AMD graphics, prompts were read one token at a time when the weight cache had no lane-layout copy (Radeon 780M,
++  27B: 10.8 tokens/s). Kindi now makes the missing copy (105 tokens/s).
++
++## 0.4.0 (2026-11-04)
++
++### New
++
++- **Speculative decoding by default on tensor-core cards.** On NVIDIA sm_80 and later, the installer sets
++  `KINDI_SPEC=auto`. The 27B uses the 2B as its draft model: k=2 below 1K tokens of context, k=3 from 1K. On an
++  RTX 3080 at 190 W, the 27B writes 1.46 times as fast at 512 tokens of context and 1.82 times as fast at 8K. The
++  output is the same as without speculation. [docs/MTP.md](docs/MTP.md) gives the measurements.
++- **An MTP head for the 2B.** `kindi-mtp-2b-v1.npz` drafts tokens for Ternary-Bonsai-2-2B, up to 8K tokens of context
++  (about 1.1 times as fast). The installer downloads it from
++  [Hugging Face](https://huggingface.co/ahtx/kindi-mtp-heads) and checks its sha256.
++- **The Tesla P100 (sm_60) is a supported card.** The 27B writes 36.0 tokens/s on one P100 (SXM2, 300 W) at 512 tokens, against
++  18.7 for llama.cpp on the same card. A new fp16 prompt path is on by default for sm_60 (`KINDI_P100_FP16_PROMPT=0`
++  turns it off). With it, Kindi reads prompts 12% to 14% faster than llama.cpp. Speculation is off on the P100. The
++  33B runs on two P100 cards at about 2.2 times the speed of llama.cpp. [docs/CARDS.md](docs/CARDS.md) has the numbers.
++- **The GeForce RTX 20, 30, 40 and 50 series.** All four series are supported. `kindi verify` passes on them. The
++  speed numbers are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for the cards that we measured.
++- **AH-Nanbeige4.3-33B IQ3_XXS.** Kindi has a backend for AH-Nanbeige4.3-33B IQ3_XXS (our IQ3_XXS quantization of Nanbeige4.3-33B, made with bartowski's imatrix). It puts the layers on one or more NVIDIA
++  cards (two RTX 3080, two Tesla P100, one RTX 3090), and on a Quadro K6000 with layers in host memory (3.56 tokens/s at 8K, 1.52 for llama.cpp). Use `kindi use nanbeige-33b` or `install.sh --model nanbeige`. On two RTX 3080 cards, it writes 45.5
++  tokens/s, and llama.cpp writes 32.3 with the same file. Prompt lookup is on by default (2 times as fast on copy and edit
++  work). In an initial test of 115 tasks, the 33B solves 98 and the 27B solves 96. Model card:
++  https://huggingface.co/ahtx/AH-Nanbeige4.3-33B-IQ3_XXS-GGUF
++- **A start-up self-check for the 33B.** The AH-Nanbeige4.3-33B server checks itself at start-up. If the check
++  fails, the server stops, so the service restarts it before it gives a wrong reply.
++- **Sampler settings.** Requests can set `min_p`, `repeat_penalty` and `repeat_last_n` (#4).
++- **Pinned checkpoints.** `KINDI_CKPT_PINNED` keeps the host copies of the prompt-cache checkpoints in pinned
++  memory. It is on by default under WSL2 (#4).
++
++### Changed
++
++- The speculation guard works from 32K tokens of context (`KINDI_SPEC_GUARD_FROM`). Below 32K, speculation was
++  faster on each card that we measured.
++- The installer works with rootless Docker, and it checks `--gpus` before `kindi verify` (#8).
++- The README tells what to do after the install: the port, `/health`, clients, curl and Python (#11).
+ 
+ ### Fixed
+ 
+-- **A format that costs zero bytes is representable in an RCO plan.** `kindi.rco.plan` read a per-format byte count with
+-  `e["bytes"].get(f) or _bytes(...)`, so a format priced at 0 was treated as unpriced and fell through to a lookup that
+-  does not know it. Pruning is the caller that needs the zero: a dropped expert costs nothing. The price is now read
+-  with `is not None`.
+-- **A CPU pack is checked against its own bytes before a pointer is taken.** A truncated `bcodes.bin`, `f32.bin` or
+-  `pcodes.bin` used to hand the kernel a short buffer; a model width that is not a multiple of 32, a row length that
+-  loses a 128-column scale group, a row count that is not a multiple of 8 or a staged offset that is not word-aligned
+-  used to be read past the row's end or dropped silently. All six are now refused at load, naming the file, the tensor
+-  ("the MoE router") and the bytes.
+-- **A GGUF header length the file cannot back is refused by name.** A 79 KB file whose header claims a 2.6-exabyte
+-  tensor name used to end in a bare `MemoryError`; every stated length is now checked against the bytes that remain.
++- The CPU engine restores a cached state in place (#9).
++- `kindi bench` times the CPU engine with the host clock when there is no CuPy (#10).
++- A streaming request with a prompt that is too long gets HTTP 400 (`context_length_exceeded`) before the first
++  byte. Before, the server sent HTTP 200 and then an error in the stream (#18).
++- `kindi fast-head` works on a model with more than 4,096 hidden values, for example the 27B (1,280 threads in one
++  block was more than the limit of 1,024) (#4).
++- `/health` shows the head that runs. A model that has no fast head (the 27B, Nanbeige) shows `exact` also when
++  `kindi head fast` was set (#4).
++- The installer finds the compute capability of the Tesla K10 and K20 (Kepler) and of the GTX TITAN X (Maxwell,
++  sm_52) from the card name. The Quadro K2000 and K4000 are no longer taken for a K20 and a K40 (#19).
+ 
+ ## 0.3.0 (2026-10-28)
+ 
+ ### New
+ 

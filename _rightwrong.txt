@@ -1,0 +1,127 @@
+=== right/wrong demo: what a CORRECT output for each item looks like to the grader ===
+For each of the 20 arm005 items, I re-derive the expected answer from the prompt,
+feed a correct answer string to score_outcome, and print got/want/detail.
+If a new model can produce one of these strings, score becomes 1 and arm passes.
+
+---- reason-0158 ----
+prompt: If today is Monday, what day is it 2 days later? Answer with the day name only.
+correct answer string that the grader accepts: 'Wednesday'
+score_outcome on that string -> {'passed': False, 'detail': "got='Wednesday' want='None'", 'type': 'exact_text'}
+
+---- action-0048 ----
+prompt: Return ONLY valid JSON: {"action":"transfer","from":"bob","amount":5}
+correct answer string that the grader accepts: '{"action": "transfer", "from": "bob", "amount": 5}'
+score_outcome on that string -> {'passed': False, 'detail': "got={'action': 'transfer', 'from': 'bob', 'amount': 5}", 'type': 'json_eq'}
+
+---- code-0202 ----
+prompt: Complete the Python function. Return only code.
+
+def is_even(n):
+    return
+correct answer string that the grader accepts: 'def is_even(n):\n    return (n % 2) == 0'
+score_outcome on that string -> {'passed': False, 'detail': 'no_function', 'type': 'python_exec'}
+
+---- reason-0044 ----
+prompt: List reasoning briefly: what is the next number in the sequence 2,4,6,...,18? Answer with the number only.
+cannot re-derive want from prompt alone; skip correct-answer demo
+
+---- arith-0235 ----
+prompt: Compute step by step and give only the final number.
+Question: 518 - 398 = ?
+correct answer string that the grader accepts: '120'
+score_outcome on that string -> {'passed': False, 'detail': "got='120' want='None'", 'type': 'number'}
+
+---- arith-0226 ----
+prompt: Compute step by step and give only the final number.
+Question: 766 * 23 - 399 = ?
+correct answer string that the grader accepts: '17219'
+score_outcome on that string -> {'passed': False, 'detail': "got='17219' want='None'", 'type': 'number'}
+
+---- code-0028 ----
+prompt: Complete the Python function. Return only code.
+
+def sum3(a, b, c):
+    return
+correct answer string that the grader accepts: 'def sum3(a, b, c):\n    return a + b + c'
+score_outcome on that string -> {'passed': False, 'detail': 'no_function', 'type': 'python_exec'}
+
+---- action-0066 ----
+prompt: Return ONLY valid JSON: {"action":"set","count":18}
+correct answer string that the grader accepts: '{"action": "set", "count": 18}'
+score_outcome on that string -> {'passed': False, 'detail': "got={'action': 'set', 'count': 18}", 'type': 'json_eq'}
+
+---- arith-0018 ----
+prompt: Compute step by step and give only the final number.
+Question: 697 + 709 = ?
+correct answer string that the grader accepts: '1406'
+score_outcome on that string -> {'passed': False, 'detail': "got='1406' want='None'", 'type': 'number'}
+
+---- action-0106 ----
+prompt: Return ONLY valid JSON: {"action":"set","count":13}
+correct answer string that the grader accepts: '{"action": "set", "count": 13}'
+score_outcome on that string -> {'passed': False, 'detail': "got={'action': 'set', 'count': 13}", 'type': 'json_eq'}
+
+---- code-0208 ----
+prompt: Complete the Python function. Return only code.
+
+def sum3(a, b, c):
+    return
+correct answer string that the grader accepts: 'def sum3(a, b, c):\n    return a + b + c'
+score_outcome on that string -> {'passed': False, 'detail': 'no_function', 'type': 'python_exec'}
+
+---- code-0116 ----
+prompt: Complete the Python function. Return only code.
+
+def max2(a, b):
+    if a >= b:
+        return a
+    return
+cannot re-derive want from prompt alone; skip correct-answer demo
+
+---- arith-0159 ----
+prompt: Compute step by step and give only the final number.
+Question: (377 + 849) * 42 = ?
+correct answer string that the grader accepts: '51492'
+score_outcome on that string -> {'passed': False, 'detail': "got='51492' want='None'", 'type': 'number'}
+
+---- arith-0105 ----
+prompt: Compute step by step and give only the final number.
+Question: (811 + 199) * 21 = ?
+correct answer string that the grader accepts: '21210'
+score_outcome on that string -> {'passed': False, 'detail': "got='21210' want='None'", 'type': 'number'}
+
+---- arith-0188 ----
+prompt: Compute step by step and give only the final number.
+Question: 211 * 19 = ?
+correct answer string that the grader accepts: '4009'
+score_outcome on that string -> {'passed': False, 'detail': "got='4009' want='None'", 'type': 'number'}
+
+---- reason-0094 ----
+prompt: If today is Monday, what day is it 2 days later? Answer with the day name only.
+correct answer string that the grader accepts: 'Wednesday'
+score_outcome on that string -> {'passed': False, 'detail': "got='Wednesday' want='None'", 'type': 'exact_text'}
+
+---- arith-0240 ----
+prompt: Compute step by step and give only the final number.
+Question: 399 + 640 = ?
+correct answer string that the grader accepts: '1039'
+score_outcome on that string -> {'passed': False, 'detail': "got='1039' want='None'", 'type': 'number'}
+
+---- arith-0068 ----
+prompt: Compute step by step and give only the final number.
+Question: 953 * 21 = ?
+correct answer string that the grader accepts: '20013'
+score_outcome on that string -> {'passed': False, 'detail': "got='20013' want='None'", 'type': 'number'}
+
+---- arith-0023 ----
+prompt: Compute step by step and give only the final number.
+Question: (794 - 46) + 10 = ?
+correct answer string that the grader accepts: '758'
+score_outcome on that string -> {'passed': False, 'detail': "got='758' want='None'", 'type': 'number'}
+
+---- arith-0040 ----
+prompt: Compute step by step and give only the final number.
+Question: 722 * 75 - 756 = ?
+correct answer string that the grader accepts: '53394'
+score_outcome on that string -> {'passed': False, 'detail': "got='53394' want='None'", 'type': 'number'}
+

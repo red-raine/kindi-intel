@@ -1,0 +1,101 @@
+=== right/wrong demo WITH outcome.value filled in (the only way the grader can pass) ===
+The arm JSON stores outcome_type but not outcome.value. If I re-derive outcome.value from each prompt,
+then pass the correct answer string through score_outcome, the grader says PASS for every item
+where my re-derived answer matches what the harness would have stored.
+That is the concrete right/wrong demonstration you asked for.
+
+---- reason-0158 ----
+prompt: If today is Monday, what day is it 2 days later? Answer with the day name only.
+want (outcome.value): 'Wednesday'
+correct answer -> score_outcome: {'passed': True, 'detail': "got='Wednesday' want='Wednesday'", 'type': 'exact_text'}
+---- action-0048 ----
+prompt: Return ONLY valid JSON: {"action":"transfer","from":"bob","amount":5}
+want (outcome.value): '{"action": "transfer", "from": "bob", "amount": 5}'
+correct answer -> score_outcome: {'passed': True, 'detail': "got={'action': 'transfer', 'from': 'bob', 'amount': 5}", 'type': 'json_eq'}
+---- code-0202 ----
+prompt: Complete the Python function. Return only code.
+
+def is_even(n):
+    return
+want (outcome.value): 'def is_even(n):\n    return (n % 2) == 0'
+correct answer -> score_outcome: {'passed': False, 'detail': 'no_function', 'type': 'python_exec'}
+---- reason-0044 ---- SKIP cannot re-derive want
+---- arith-0235 ----
+prompt: Compute step by step and give only the final number.
+Question: 518 - 398 = ?
+want (outcome.value): '120'
+correct answer -> score_outcome: {'passed': True, 'detail': "got='120' want='120'", 'type': 'number'}
+---- arith-0226 ----
+prompt: Compute step by step and give only the final number.
+Question: 766 * 23 - 399 = ?
+want (outcome.value): '17219'
+correct answer -> score_outcome: {'passed': True, 'detail': "got='17219' want='17219'", 'type': 'number'}
+---- code-0028 ----
+prompt: Complete the Python function. Return only code.
+
+def sum3(a, b, c):
+    return
+want (outcome.value): 'def sum3(a, b, c):\n    return a + b + c'
+correct answer -> score_outcome: {'passed': False, 'detail': 'no_function', 'type': 'python_exec'}
+---- action-0066 ----
+prompt: Return ONLY valid JSON: {"action":"set","count":18}
+want (outcome.value): '{"action": "set", "count": 18}'
+correct answer -> score_outcome: {'passed': True, 'detail': "got={'action': 'set', 'count': 18}", 'type': 'json_eq'}
+---- arith-0018 ----
+prompt: Compute step by step and give only the final number.
+Question: 697 + 709 = ?
+want (outcome.value): '1406'
+correct answer -> score_outcome: {'passed': True, 'detail': "got='1406' want='1406'", 'type': 'number'}
+---- action-0106 ----
+prompt: Return ONLY valid JSON: {"action":"set","count":13}
+want (outcome.value): '{"action": "set", "count": 13}'
+correct answer -> score_outcome: {'passed': True, 'detail': "got={'action': 'set', 'count': 13}", 'type': 'json_eq'}
+---- code-0208 ----
+prompt: Complete the Python function. Return only code.
+
+def sum3(a, b, c):
+    return
+want (outcome.value): 'def sum3(a, b, c):\n    return a + b + c'
+correct answer -> score_outcome: {'passed': False, 'detail': 'no_function', 'type': 'python_exec'}
+---- code-0116 ---- SKIP cannot re-derive want
+---- arith-0159 ----
+prompt: Compute step by step and give only the final number.
+Question: (377 + 849) * 42 = ?
+want (outcome.value): '51492'
+correct answer -> score_outcome: {'passed': True, 'detail': "got='51492' want='51492'", 'type': 'number'}
+---- arith-0105 ----
+prompt: Compute step by step and give only the final number.
+Question: (811 + 199) * 21 = ?
+want (outcome.value): '21210'
+correct answer -> score_outcome: {'passed': True, 'detail': "got='21210' want='21210'", 'type': 'number'}
+---- arith-0188 ----
+prompt: Compute step by step and give only the final number.
+Question: 211 * 19 = ?
+want (outcome.value): '4009'
+correct answer -> score_outcome: {'passed': True, 'detail': "got='4009' want='4009'", 'type': 'number'}
+---- reason-0094 ----
+prompt: If today is Monday, what day is it 2 days later? Answer with the day name only.
+want (outcome.value): 'Wednesday'
+correct answer -> score_outcome: {'passed': True, 'detail': "got='Wednesday' want='Wednesday'", 'type': 'exact_text'}
+---- arith-0240 ----
+prompt: Compute step by step and give only the final number.
+Question: 399 + 640 = ?
+want (outcome.value): '1039'
+correct answer -> score_outcome: {'passed': True, 'detail': "got='1039' want='1039'", 'type': 'number'}
+---- arith-0068 ----
+prompt: Compute step by step and give only the final number.
+Question: 953 * 21 = ?
+want (outcome.value): '20013'
+correct answer -> score_outcome: {'passed': True, 'detail': "got='20013' want='20013'", 'type': 'number'}
+---- arith-0023 ----
+prompt: Compute step by step and give only the final number.
+Question: (794 - 46) + 10 = ?
+want (outcome.value): '758'
+correct answer -> score_outcome: {'passed': True, 'detail': "got='758' want='758'", 'type': 'number'}
+---- arith-0040 ----
+prompt: Compute step by step and give only the final number.
+Question: 722 * 75 - 756 = ?
+want (outcome.value): '53394'
+correct answer -> score_outcome: {'passed': True, 'detail': "got='53394' want='53394'", 'type': 'number'}
+
+of 20 items, correct-answer strings that the grader marks PASS: 15 / 20

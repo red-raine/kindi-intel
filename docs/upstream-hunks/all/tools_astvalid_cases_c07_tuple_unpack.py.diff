@@ -1,0 +1,10 @@
+diff --git a/tools/astvalid/cases/c07_tuple_unpack.py b/tools/astvalid/cases/c07_tuple_unpack.py
+deleted file mode 100644
+index 8c1cbfa..0000000
+--- a/tools/astvalid/cases/c07_tuple_unpack.py
++++ /dev/null
+@@ -1,4 +0,0 @@
+-"""A tuple unpack puts each element in its own class."""
+-a, b = 1, "s"
+-a = 2
+-b = 3

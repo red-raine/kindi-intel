@@ -1,0 +1,12 @@
+diff --git a/tools/astvalid/cases/c10_isinstance_conflict.py b/tools/astvalid/cases/c10_isinstance_conflict.py
+deleted file mode 100644
+index 0b37f58..0000000
+--- a/tools/astvalid/cases/c10_isinstance_conflict.py
++++ /dev/null
+@@ -1,6 +0,0 @@
+-"""A narrowing guard that the next assignment contradicts."""
+-def f(value):
+-    if isinstance(value, int):
+-        alias = value
+-        alias = "two"
+-    return alias
