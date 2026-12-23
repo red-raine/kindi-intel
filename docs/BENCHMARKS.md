@@ -135,7 +135,7 @@ fp32 FMA loop. What that closes:
   Single runs had shown `OMP_PLACES=cores OMP_PROC_BIND=spread` at 1.43x over unbound, and that was noise.
 
 The GEMV is issue-bound at IPC 1.6-1.8, so the lever left is fewer instructions per weight word, not fewer bytes.
-The batched-token estimate that follows from this is in `research/CPU-PERF-2026.md`.
+The batched-token estimate that follows from this is in `docs/CPU-PERF-2026.md`.
 
 Confirmed on the real pack (`~/kt/perf/real.py`), not only a synthetic buffer: the 151 distinct matrices of
 `~/.kindi/packs/bonsai-2b`, repacked by the shipped `Engine`, total **470 MB of pair codes + 59 MB of scales = 529 MB
@@ -414,7 +414,7 @@ prompts of 272 tokens cut from one file of each kind - `kindi bench-spec FILE --
 
 | file | kind | acceptance | plain | spec | | identical |
 |---|---|---:|---:|---:|---:|---:|
-| `research/CPU-PERF-2026.md` | prose | 0.822 (83/101) | 20.74 tok/s | 33.68 tok/s | 1.62x | 2/2 |
+| `docs/CPU-PERF-2026.md` | prose | 0.822 (83/101) | 20.74 tok/s | 33.68 tok/s | 1.62x | 2/2 |
 | `docs/BENCHMARKS.md` | prose | 0.814 (83/102) | 22.60 tok/s | 23.95 tok/s | 1.06x | 2/2 |
 | `install.sh` | shell | 0.786 (77/98) | 20.46 tok/s | 30.64 tok/s | 1.50x | 2/2 |
 | `docs/TROUBLESHOOTING.md` | prose | 0.736 (39/53) | 24.60 tok/s | 30.86 tok/s | 1.25x | 1/1 |

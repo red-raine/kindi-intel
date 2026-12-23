@@ -199,9 +199,9 @@ read back at every position - and it is the clean pair, because `bcodes.bin` and
 the two packs.
 
 ```
-python -u research/scripts/rope-longctx.py walk --pack ~/.kindi/packs/bonsai-2b-v1 --out a.jsonl --ctx 2048 --prefill 0
-python -u research/scripts/rope-longctx.py walk --pack ~/.kindi/packs/bonsai-2b-v2 --out b.jsonl --ctx 2048 --prefill 0
-python research/scripts/scale-profile.py join --a a.jsonl --b b.jsonl --bins 128 --block 32
+python -u scripts/rope-longctx.py walk --pack ~/.kindi/packs/bonsai-2b-v1 --out a.jsonl --ctx 2048 --prefill 0
+python -u scripts/rope-longctx.py walk --pack ~/.kindi/packs/bonsai-2b-v2 --out b.jsonl --ctx 2048 --prefill 0
+python scripts/scale-profile.py join --a a.jsonl --b b.jsonl --bins 128 --block 32
 ```
 
 One 2,048-position walk per pack (under 4 minutes each), 2,047 paired tokens, delta `b - a` in nats a token:
@@ -293,7 +293,7 @@ python -m tools.kvq.capture --pack ~/.kindi/packs/bonsai-8b   --tokens 96 --per-
   block into `kindi_pack.json` as `rope_scaling` and `kindi.rope` builds the table from it, so the NLL table above and
   any capture past the original window are the file's positional encoding and not a plain one this engine substituted.
   What applying it is worth is measured in
-  [research/CPU-PERF-2026.md](../research/CPU-PERF-2026.md#positional-encoding-what-the-retired-files-ask-for-and-what-it-does-past-8k):
+  [CPU-PERF-2026.md](CPU-PERF-2026.md#positional-encoding-what-the-retired-files-ask-for-and-what-it-does-past-8k):
   across a real 9-10k context the file's own factor 4 is indistinguishable from plain RoPE, while factors 1.25 and 2 -
   neither of which these files declare - both beat plain (by 0.020 and 0.031 nats) and both beat 4 (by 0.026 and
   0.037); 1.25 against 2 is a tie. Deep positions want more stretch: at 12.3k factor 4 is worth a quarter of a nat. A

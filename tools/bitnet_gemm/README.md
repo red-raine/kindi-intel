@@ -2,7 +2,7 @@
 
 A GEMM whose weights are stored four to a byte (2 bits each) and unpacked in registers before the multiply, plus the
 host reference that decides whether the kernel is right. The measurement record for this tool - the LUT and its
-tiling, and what an expert read costs - is [research/TERNARY-LUT-AND-PAGING-2026.md](../../research/TERNARY-LUT-AND-PAGING-2026.md).
+tiling, and what an expert read costs - is [docs/TERNARY-LUT-AND-PAGING-2026.md](../../docs/TERNARY-LUT-AND-PAGING-2026.md).
 Nothing under `kindi/` imports this: it is a separate tool
 because the engine's CPU path (`kindi/cpu.py`, `kindi/kcpu.c`) already has its own packing and its own GEMV, and this
 measures a different design.
@@ -92,7 +92,7 @@ unpack is a few integer ops against an MMA that runs 16 MACs per instruction per
 So the shape this tool measures is the right one for the Arc and the wrong one for the i9. The i9's answer is already
 in the engine and does not expand anything: `kindi/kcpu.c` keeps the pack's own 4-trit codes and reads them through a
 pair table with `vpermps`, one permute per 8 rows × 2 columns. The element-wise LUT family was measured against that
-table in [research/CPU-PERF-2026.md](../../research/CPU-PERF-2026.md) and lost by **3.4-4.0x** (an 81-entry `vpgatherdd` gather,
+table in [docs/CPU-PERF-2026.md](../../docs/CPU-PERF-2026.md) and lost by **3.4-4.0x** (an 81-entry `vpgatherdd` gather,
 0.59-0.72 ms against the pair table's 0.18 ms on Coffee Lake) - the gather, not the table, is what costs. Note the two
 results are not in conflict: the numpy table decode here is one gather over bytes against four int32 passes with 16 MB
 temporaries, while the C comparison is a gather against a single `vpermps` that needs no table lookup per weight.
@@ -175,7 +175,7 @@ x 3 runs:
 The note's tiles win in every run at the expert width (1.74-1.91) and nothing is separable at N = 2048, where all three
 tiling arms sit inside the noise floor. The 47% loss belongs to the single-tile arm - 2048 x 1024 at N = 2048 is one tile
 for eight threads, and seven of them idle. These milliseconds are not comparable with the ranges this file used to
-quote: those were unpinned min-of-N, these are pinned medians paired within a round. `research/TERNARY-LUT-AND-PAGING-2026.md`
+quote: those were unpinned min-of-N, these are pinned medians paired within a round. `docs/TERNARY-LUT-AND-PAGING-2026.md`
 has the full method and the retractions.
 
 **The pinning was wrong when this table was first written, and the numbers above are the re-measurement.** `0xff` is

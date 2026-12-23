@@ -50,7 +50,7 @@ relative error at eight loops is already beyond what a float teacher would toler
    for 8 experts. It also evaluates the Python-level loop over every expert regardless.
 4. **`if mask.any()` synchronises.** On a CUDA device that is a host round-trip per expert per slot per loop, which is
    the same class of cost that made `kindi`'s expert paging callback-bound (69 `moe_fetch` calls a token, ~0.3 ms each
-   - see [research/CPU-PERF-2026.md](../../research/CPU-PERF-2026.md#L405)). Not measured here: this machine has no GPU.
+   - see [docs/CPU-PERF-2026.md](../../docs/CPU-PERF-2026.md#L405)). Not measured here: this machine has no GPU.
 5. **No renormalisation after top-k.** The engine's reference router divides by the selected sum
    (`softmax_topk` in [kindi/moe.py](../../kindi/moe.py)), the note's does not, so the block's output shrinks as `k` grows.
 6. **Odd `d_model` breaks the router.** `x.chunk(2, dim=-1)` returns `d//2` and `d//2 + 1` for odd `d`, while both
@@ -91,7 +91,7 @@ this file, and does not improve as the arithmetic grows. A 46.9% cut in row-loop
 saving: what is being timed is the eight Python dispatches of a small matmul per loop, plus the mask's own boolean
 indexing, not the experts. The row-loop count is the portable number, and it becomes time in a dispatcher that is not
 Python - which is also why `kindi`'s expert paging is callback-bound at ~0.3 ms a fetch
-([research/CPU-PERF-2026.md](../../research/CPU-PERF-2026.md#L405)).
+([docs/CPU-PERF-2026.md](../../docs/CPU-PERF-2026.md#L405)).
 
 ## What could not be tested here
 

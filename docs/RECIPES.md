@@ -70,7 +70,7 @@ is not a wish list: every field is read by `kindi convert` or `kindi qat-pack`, 
 
 The thresholds are not invented: a 0.01-nat difference is inside the noise of a 79-token window
 ([PACK-ZOO](PACK-ZOO.md)), and the 2-bit V comparison resolved 0.007 nats over 48 prompts
-([CPU-PERF-2026](../research/CPU-PERF-2026.md)). A gate tighter than the measurement's own resolution fails on sampling, not on
+([CPU-PERF-2026](CPU-PERF-2026.md)). A gate tighter than the measurement's own resolution fails on sampling, not on
 the quantiser.
 
 When a file cannot support a recipe, the plan says so instead of building something else: a 32k window on an 8k file,
@@ -199,7 +199,7 @@ adds Strata's two features: expert paging under explicit VRAM/RAM budgets (`--re
 `--vram-reserve-mib`) and a run-time control-vector projection, `h = h - (h . r) r`, applied after each steered layer.
 
 What this engine has of that: expert paging under a memory budget (CPU engine, resident vs paged arms measured in
-[CPU-PERF-2026](../research/CPU-PERF-2026.md)), and the pack-side pieces above. What it does not have: MTP drafting, sparse
+[CPU-PERF-2026](CPU-PERF-2026.md)), and the pack-side pieces above. What it does not have: MTP drafting, sparse
 attention with an indexer, n-gram heads, KV paging, SSD expert streaming, and control-vector projection. Those are
 runtime features of other engines, not conversion decisions, and they are listed here so a reader does not assume
 this release covers them.

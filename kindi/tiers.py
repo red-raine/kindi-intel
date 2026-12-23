@@ -11,7 +11,7 @@ costs.
 
 Exit code is 1 if a tier that is supposed to be exact is not. The int8 tier is reported and not counted as a failure:
 the point of that path was to find out whether int8 activations keep the output, and the answer recorded in
-research/CPU-PERF-2026.md is that they do not.
+docs/CPU-PERF-2026.md is that they do not.
 """
 import time
 

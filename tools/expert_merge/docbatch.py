@@ -1,6 +1,6 @@
 """Price the gate's forward: documents one at a time against one batched pass, on the real pack.
 
-`research/EXPERT-PRUNE.md` ends on an arithmetic limit - the 0.02 tolerance needs 918 tokens at 112 experts a layer and
+`docs/EXPERT-PRUNE.md` ends on an arithmetic limit - the 0.02 tolerance needs 918 tokens at 112 experts a layer and
 1,668 at 96, against 765 measured - and the reason it was a limit at all is that the forward pays the dequantiser for
 a layer's experts once **a document**: a 256-token document is ~17 minutes however many tokens it holds, because the
 experts a document's tokens route to already run close to all 128. Batching the corpus into one pass takes that union
@@ -31,9 +31,9 @@ from .moe import Qwen3Moe, tokenizer
 from .prune import _per_token, nll_moe, nll_moe_batch
 from .routes import corpus
 
-DEFAULT_DOCS = ("research/CPU-PERF-2026.md", "tools/kl.py", "docs/BENCHMARKS.md", "docs/PACK-ZOO.md",
+DEFAULT_DOCS = ("docs/CPU-PERF-2026.md", "tools/kl.py", "docs/BENCHMARKS.md", "docs/PACK-ZOO.md",
                 "docs/TESTING.md", "docs/RECIPES.md", "tools/nll.py", "kindi/cpu.py", "README.md",
-                "research/EXPERT-MERGE.md", "tools/bitnet_gemm/README.md", "kindi/quant.py")
+                "docs/EXPERT-MERGE.md", "tools/bitnet_gemm/README.md", "kindi/quant.py")
 
 
 def _arg(argv, name, default=None, cast=str):

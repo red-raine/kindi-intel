@@ -11,7 +11,7 @@ under two names.
 
 The short version: **the ternary codes are identical in all of them; every 128-weight block scale is different;
 and the float tensors are where the tuning lives.** That is the same lever the K/V work measured - see
-[research/CPU-PERF-2026.md](../research/CPU-PERF-2026.md#kv-cache-quantisation-q8_0-costs-nothing-the-small-alphabets-do-not-save-the-model).
+[CPU-PERF-2026.md](CPU-PERF-2026.md#kv-cache-quantisation-q8_0-costs-nothing-the-small-alphabets-do-not-save-the-model).
 
 ## The two containers
 

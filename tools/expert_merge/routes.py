@@ -14,7 +14,7 @@ import os
 
 import numpy as np
 
-DEFAULT_DOCS = ("research/CPU-PERF-2026.md", "tools/kl.py", "README.md", "kindi/cpu.py")
+DEFAULT_DOCS = ("docs/CPU-PERF-2026.md", "tools/kl.py", "README.md", "kindi/cpu.py")
 
 
 def corpus(tok, files, per_doc=96, root="."):

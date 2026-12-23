@@ -14,7 +14,7 @@ Two different byte questions live inside that, and only one of them is about clu
     here from a captured log of a real router (48 layers, 128 experts, top-8, 384 tokens over 4 documents).
 
 What the same log cannot answer is quality: replacing a group of experts with their average changes the model, and that
-cost is not in this file (`research/EXPERT-MERGE.md` measures whether experts the router groups together are one function).
+cost is not in this file (`docs/EXPERT-MERGE.md` measures whether experts the router groups together are one function).
 
     python -m tools.bitnet_gemm.cluster_budget                  # the captured log, if it is in %TEMP%
     python -m tools.bitnet_gemm.cluster_budget --routes FILE --clusters 24
@@ -25,7 +25,7 @@ The model, and what is measured versus borrowed:
 * **measured here**: distinct experts per batch, from the capture, for the real router and for two clusterings of it -
   one from co-activation, one random. The clustering is fitted on three documents and scored on the fourth.
 * **measured elsewhere**: 9.5 ms for a 14.7 MB expert read, 1.8 ms for one expert GEMV at batch 1, 32 layers
-  (`research/TERNARY-LUT-AND-PAGING-2026.md`, `tools/bitnet_gemm/stream_probe.py`).
+  (`docs/TERNARY-LUT-AND-PAGING-2026.md`, `tools/bitnet_gemm/stream_probe.py`).
 * **assumed**: a cluster's matrix is the same size as an expert's (it is an average of members), compute is linear in
   batch (a GEMV per token, as this engine runs), and the fetch of a batch is exactly its union (perfect prefetch).
 """
@@ -136,7 +136,7 @@ def merged_mass(groups, wts, k=None):
     Two slots in one cluster are computed once, by the cluster's averaged matrix. So this is the share of a token's
     expert arithmetic that is not the arithmetic the unmerged model would have done - the exposure a merge creates,
     expressed in the router's own weights. It is not an accuracy figure: whether the average is a good stand-in for
-    both members is a question about the weights (`research/EXPERT-MERGE.md`), and this log carries none.
+    both members is a question about the weights (`docs/EXPERT-MERGE.md`), and this log carries none.
     """
     g = groups[..., :k] if k else groups
     w = wts[..., :k] if k else wts

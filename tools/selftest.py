@@ -70,7 +70,7 @@ def check_imports():
 def check_engine_selftests():
     results = []
     for mod, fn in (("kindi.quant", "selftest"), ("kindi.convert", "selftest"), ("kindi.gguf", "selftest"),
-                    ("kindi.catalog", "selftest"), ("kindi.cpu", "selftest"), ("kindi.moeconv", "selftest")):
+                    ("kindi.catalog", "selftest"), ("kindi.cpu", "selftest")):
         try:
             m = importlib.import_module(mod)
             getattr(m, fn)()
@@ -91,7 +91,6 @@ SUITES = [
     ("suite:expert_prune", [sys.executable, "-m", "tools.expert_merge.prune", "--selftest"], "checks passed"),
     ("suite:prunegate", [sys.executable, "-m", "tools.expert_merge.prunegate", "--selftest"], "checks passed"),
     ("suite:mergepack", [sys.executable, "-m", "tools.expert_merge.mergepack", "--selftest"], "checks passed"),
-    ("suite:residual", [sys.executable, "-m", "tools.expert_merge.residual", "--selftest"], "checks passed"),
     ("suite:superex", [sys.executable, "-m", "tools.expert_merge.superex", "--selftest"], "checks passed"),
     ("suite:prefetch_budget", [sys.executable, "-m", "tools.bitnet_gemm.prefetch_budget"], "over-fetch"),
     ("suite:cluster_budget", [sys.executable, "-m", "tools.bitnet_gemm.cluster_budget", "--selftest"],
@@ -119,8 +118,6 @@ SUITES = [
     ("suite:refit", [sys.executable, "-m", "kindi.refit", "--selftest"], "checks passed"),
     ("suite:docbatch", [sys.executable, "-m", "tools.expert_merge.docbatch", "--selftest"], "checks passed"),
     ("suite:rotq", [sys.executable, "-m", "tools.rotq.probe", "--selftest"], "checks passed"),
-    ("suite:funcscreen", [sys.executable, "-m", "tools.funcscreen", "--selftest"], "checks passed"),
-    ("suite:routerfit", [sys.executable, "-m", "tools.expert_merge.routerfit", "--selftest"], "checks passed"),
 ]
 
 

@@ -35,7 +35,7 @@
    tune: pick (layer, k) per held-out document by scoring only the OTHER documents
 ```
 
-`research/ROUTING-FINGERPRINT.md` reports that the sign code of the folded residual stream predicts the model's own next-token
+`docs/ROUTING-FINGERPRINT.md` reports that the sign code of the folded residual stream predicts the model's own next-token
 class: 20-NN over all 2,048 bits, 0.5361 hit1 at layer 23 against 0.1772 for a global majority table. That result came
 from `~/kt_route`, which is not in this tree; its corpus (`fp_bits_centred.npy`, `argmax.npy`, `top5.npy`) no longer
 exists either - only four scripts survive in a temp directory. **The published numbers cannot be re-derived here.**

@@ -1,6 +1,6 @@
 """The 20-NN fingerprint router, as a component: index, leave-one-document-out scoring, and tuning.
 
-`research/ROUTING-FINGERPRINT.md` reports that the sign code of the folded residual stream predicts the model's own next-token
+`docs/ROUTING-FINGERPRINT.md` reports that the sign code of the folded residual stream predicts the model's own next-token
 class well enough to be worth routing on: 20-NN over all 2,048 bits, 0.5361 hit1 at layer 23 against 0.1772 for a global
 majority table. That result came from `~/kt_route`, which is not in this tree and whose corpus (`fp_bits_centred.npy` and
 friends) no longer exists - only the scripts survived, in a temp directory. So the numbers cannot be re-derived here.

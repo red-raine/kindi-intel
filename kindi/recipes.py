@@ -157,7 +157,7 @@ def detect(path):
 
 # Each recipe is a conversion plan plus the gate it must pass. `keep_float` is a list of name suffixes; `gate` names a
 # corpus kind and the thresholds a pack has to meet against its reference. The thresholds are the ones this repository
-# has measured for a 2-bit container (research/CPU-PERF-2026.md, docs/QAT-CONVERSION.md): a 0.01-nat mean delta is inside
+# has measured for a 2-bit container (docs/CPU-PERF-2026.md, docs/QAT-CONVERSION.md): a 0.01-nat mean delta is inside
 # the noise of a 79-token window, so a gate tighter than that would fail on sampling rather than on the quantiser.
 RECIPES = {
     "coder": dict(
