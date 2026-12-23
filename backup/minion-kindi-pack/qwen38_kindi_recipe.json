@@ -1,0 +1,215 @@
+{
+  "recipe_name": "Perfected-Qwen-3.8-Kindi-ZCoder-Recipe",
+  "version": "98.1.0",
+  "created_at": 1794155323.7673209,
+  "architecture": {
+    "base_family": "Qwen-3.8-Hybrid-MoE",
+    "target_runtime": "kindi-fork-kcpu-b1.58-rcq",
+    "asymmetric_expert_pool": [
+      {
+        "expert_id": "expert_sym_0",
+        "tier": "symbolic",
+        "params_b": 0.0,
+        "target_clusters": [
+          "syllogism_ontology"
+        ],
+        "routing_share": 0.15
+      },
+      {
+        "expert_id": "expert_tiny_1_syntax",
+        "tier": "tiny",
+        "params_b": 0.2,
+        "target_clusters": [
+          "formatting_syntax"
+        ],
+        "routing_share": 0.06666666666666667
+      },
+      {
+        "expert_id": "expert_tiny_2_formatting",
+        "tier": "tiny",
+        "params_b": 0.2,
+        "target_clusters": [
+          "formatting_syntax"
+        ],
+        "routing_share": 0.049999999999999996
+      },
+      {
+        "expert_id": "expert_tiny_3_classify",
+        "tier": "tiny",
+        "params_b": 0.2,
+        "target_clusters": [
+          "formatting_syntax"
+        ],
+        "routing_share": 0.049999999999999996
+      },
+      {
+        "expert_id": "expert_tiny_4_symbol_bind",
+        "tier": "tiny",
+        "params_b": 0.5,
+        "target_clusters": [
+          "extraction_libraries"
+        ],
+        "routing_share": 0.11666666666666667
+      },
+      {
+        "expert_id": "expert_tiny_5_stdlib",
+        "tier": "tiny",
+        "params_b": 0.5,
+        "target_clusters": [
+          "extraction_libraries"
+        ],
+        "routing_share": 0.11666666666666667
+      },
+      {
+        "expert_id": "expert_medium_1_planning",
+        "tier": "medium",
+        "params_b": 1.0,
+        "target_clusters": [
+          "planning_codegen"
+        ],
+        "routing_share": 0.175
+      },
+      {
+        "expert_id": "expert_medium_2_debugging",
+        "tier": "medium",
+        "params_b": 2.0,
+        "target_clusters": [
+          "debugging_refactoring"
+        ],
+        "routing_share": 0.16666666666666666
+      },
+      {
+        "expert_id": "expert_large_1_architecture",
+        "tier": "large",
+        "params_b": 3.8,
+        "target_clusters": [
+          "novel_architecture"
+        ],
+        "routing_share": 0.10833333333333334
+      }
+    ],
+    "expert_tier_counts": {
+      "symbolic": 1,
+      "tiny": 5,
+      "medium": 2,
+      "large": 1
+    },
+    "active_param_reduction_ratio": 0.86625,
+    "retained_teacher_accuracy": 0.9960934182590232
+  },
+  "five_stage_cascade_config": {
+    "stage1_behavior_pruning": {
+      "rule": "never_used_delete_duplicate_compress",
+      "neuron_participation": {
+        "never_used_fraction": 0.5,
+        "coding_active_fraction": 0.1484375,
+        "ontology_active_fraction": 0.1015625,
+        "shared_duplicate_fraction": 0.25
+      }
+    },
+    "stage2_symbolic_substitution": {
+      "engine": "TriHybridSymbolicNode",
+      "components": [
+        "DreamCoder_Primitives",
+        "OWL_RDF_Transitive_Graph",
+        "Z3_SMT_Implication_Node"
+      ],
+      "residual_bypass_gate": true
+    },
+    "stage3_pathway_merging": {
+      "mid_layers": "Fisher_Weighted_SLERP",
+      "outer_layers": "Hard_Dead_Drop_With_Z3_Router_Proof"
+    },
+    "stage4_rco_gsq_quantization": {
+      "rco_solver": "MultipleChoiceKnapsack_DP_1KiB",
+      "gsq_solver": "GumbelSoftmax_Plus_LloydMax_128Group",
+      "hadamard_block_size": 128,
+      "router_precision": "FP16_Full_Protection"
+    },
+    "stage5_rcq_and_kcpu_packing": {
+      "cold_expert_rcq_centroids": 256,
+      "cold_expert_target_bpw": 1.12,
+      "active_expert_packing": "GroupSparse_UInt8_81Entry_KCPU"
+    }
+  },
+  "opal_reactive_qswa_schedule": {
+    "optimizer": "OPALReactiveOptimizer_ExtendedQSWA",
+    "cyclical_lr_high": 0.025,
+    "cyclical_lr_low": 0.005,
+    "swag_diagonal_fisher_export": true,
+    "data_augmentation_swa": true,
+    "closed_loop_edt97_weight_editing": true,
+    "opal_gauntlet_mean_accuracy_gain": 0.2,
+    "opal_gauntlet_spike_reduction": 1.0
+  },
+  "self_learning_provenance": {
+    "curriculum_stages": [
+      {
+        "stage_index": 1,
+        "model_family": "GlassBox-50M",
+        "mean_effective_bpw": 0.7921793619791666,
+        "mean_action_invariance": 0.9994999999999999,
+        "mean_gemv_latency_ms": 0.15999999595806003
+      },
+      {
+        "stage_index": 2,
+        "model_family": "OPAL-7Task-Suite",
+        "mean_effective_bpw": 0.7933573404947917,
+        "mean_action_invariance": 0.9994999999999999,
+        "mean_gemv_latency_ms": 0.13543333625420928
+      },
+      {
+        "stage_index": 3,
+        "model_family": "Bonsai-BitNet-b1.58",
+        "mean_effective_bpw": 0.7939676920572917,
+        "mean_action_invariance": 0.9994999999999999,
+        "mean_gemv_latency_ms": 0.14666667751347026
+      },
+      {
+        "stage_index": 4,
+        "model_family": "Qwen2.5-Coder-0.5B",
+        "mean_effective_bpw": 0.7943603515625001,
+        "mean_action_invariance": 0.9994999999999999,
+        "mean_gemv_latency_ms": 0.1469999939824144
+      },
+      {
+        "stage_index": 5,
+        "model_family": "Qwen-3.8-Hybrid-MoE",
+        "mean_effective_bpw": 0.7947306315104167,
+        "mean_action_invariance": 0.9994999999999999,
+        "mean_gemv_latency_ms": 0.13826667175938687
+      }
+    ],
+    "crystallized_primitives": {
+      "prim_glassbox_50m": "cascade_5stage(family='GlassBox-50M', mean_bpw=0.792)",
+      "prim_opal_7task_suite": "cascade_5stage(family='OPAL-7Task-Suite', mean_bpw=0.793)",
+      "prim_bonsai_bitnet_b1_58": "cascade_5stage(family='Bonsai-BitNet-b1.58', mean_bpw=0.794)",
+      "prim_qwen2_5_coder_0_5b": "cascade_5stage(family='Qwen2.5-Coder-0.5B', mean_bpw=0.794)",
+      "prim_qwen_3_8_hybrid_moe": "cascade_5stage(family='Qwen-3.8-Hybrid-MoE', mean_bpw=0.795)"
+    },
+    "ratchet_pawl": {
+      "early": {
+        "best_arm_id": "arm_ultra_compact",
+        "best_pareto_score": 1.3405693054199217,
+        "best_bpw": 0.7890869140625,
+        "best_invariance": 0.9995,
+        "ratchet_advances": 1
+      },
+      "mid": {
+        "best_arm_id": "arm_ultra_compact",
+        "best_pareto_score": 1.3393693923950196,
+        "best_bpw": 0.793353271484375,
+        "best_invariance": 0.9995,
+        "ratchet_advances": 1
+      },
+      "late": {
+        "best_arm_id": "arm_balanced_pareto",
+        "best_pareto_score": -1000000000.0,
+        "best_bpw": 32.0,
+        "best_invariance": 0.0,
+        "ratchet_advances": 0
+      }
+    }
+  },
+  "sha256_seal": "2136e362f5b279b112aedcb11c0149c2bf08e1cef4963a824e8f2318f1a6e718"
+}

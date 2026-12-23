@@ -1,0 +1,8 @@
+{
+  "width": 128,
+  "ffn_dim": 256,
+  "n_layers": 3,
+  "n_experts": 4,
+  "n_active": 2,
+  "recipe_sha256": "2136e362f5b279b112aedcb11c0149c2bf08e1cef4963a824e8f2318f1a6e718"
+}
